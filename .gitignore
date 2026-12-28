@@ -1,0 +1,15 @@
+.DS_Store
+._*
+__pycache__/
+*.py[cod]
+/.claude/
+# Vendor packages, patched packages and anything taken out of them are never tracked.
+*.bin
+*.elf
+*.asm
+/patched/
+/own/
+/firmware/
+/analysis/
+*.gpr
+*.rep/
