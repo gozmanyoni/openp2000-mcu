@@ -313,8 +313,16 @@ A modified copy of the v3.8 application can report values it hears on the car
 bus. It has run on one car (below) and no release contains it. Our code, the
 tool that adds it to the vendor's package and the test are in
 [this repository](../README.md); the format is in
-[`PROTOCOL.md`](../PROTOCOL.md). It only listens: nothing is added
-to or changed on the bus.
+[`PROTOCOL.md`](../PROTOCOL.md). Nothing is added to or changed on the
+car's bus.
+
+Build 05 (`bmwCIC_OP3805`) can also show single buttons to the CIC as not pressed
+(`16/C2`, `16/C3`, `16/43`). It has run in simulators only (2026-12-28), with the v3.8
+application around it: held back only with our picture (PC7), back to normal within 3 s
+after Linux stops, and nothing else changed on either bus. Setup of the sound chip
+comes up to 28 ms later than with the vendor's application; with build 04, which runs on the car,
+it is 27 ms. The codes of the wheel's buttons in `1D6` are from a public list and
+not checked in a car.
 
 Build 04 (`bmwCIC_OP3804`) is a plain relay: Linux sends a list of
 messages (`16/C1`) and for how long (`16/C0`), and the MCU passes them on

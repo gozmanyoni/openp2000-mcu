@@ -1,12 +1,13 @@
 # Car data between the MCU and Linux: format 2
 
-The MCU is a plain relay. Linux tells it which messages of the car it wants, and
+The MCU is a relay. Linux tells it which messages of the car it wants, and
 it passes those on as they are. It knows nothing of their meaning: that is the
 app's matter, with one decoder for each family of cars. So a new car, another
 value or a wrong scale needs an app update and no MCU flash.
 
 The format is the same for every platform. This is an experiment; the
-format has run in one car (2026-12-28), see [README.md](README.md).
+format has run in one car (2026-12-28), see [README.md](README.md). Holding back
+buttons (minor number 1) has only run in simulators.
 
 ## Rules that stay whatever the version
 
@@ -15,6 +16,8 @@ format has run in one car (2026-12-28), see [README.md](README.md).
 - It never waits for the serial line; the vendor's own messages go first.
 - It never sends anything on, or changes anything on, the car's bus. No frame
   here can make it.
+- What the CIC gets is changed in one case only: a button that Linux asked to hold
+  back, while our picture is on the screen, for 10 s at most after Linux last said so.
 - Positions and the chassis number are never written to a log.
 
 ## Frames
@@ -33,13 +36,16 @@ the list goes out two entries at a time.
 
 | Direction | Frame | Payload after the format |
 | --- | --- | --- |
-| MCU to Linux | `16/41` what I can do | minor number, build (2), slots, buses, flags (2, now 0), platform as text |
+| MCU to Linux | `16/41` what I can do | minor number, build (2), slots, buses, flags (2), platform as text |
 | Linux to MCU | `16/C1` the list | slots in the whole list, first slot in this frame, then up to 7 entries (2 as sent) |
 | Linux to MCU | `16/C0` go on | for how many seconds, 1 to 255; 0 stops at once |
 | MCU to Linux | `16/42` messages | up to 4 messages |
+| Linux to MCU | `16/C2` rules for buttons | rules in all, first rule in this frame, then the entries (2 as sent) |
+| Linux to MCU | `16/C3` hold back | for how many seconds, 1 to 10; 0 stops at once |
+| MCU to Linux | `16/43` presses | number of rules, which are down (one bit each, bit 0 the first), then a counter for each |
 
 **`16/41`** comes once after each `13/59` (Linux is ready). Slots is how many
-messages the MCU can pass on (CIC: 32). The platform is the maker, `-` and the
+messages the MCU can pass on (CIC: 32). Flag bit 0: it takes rules for buttons. The platform is the maker, `-` and the
 head unit, in small letters: `bmw-cic`. The app picks its decoder by the maker.
 
 **A key** names a message: 4 bytes, bits 0-28 the CAN id, bits 29-30 the bus,
@@ -76,6 +82,56 @@ FA .. 16 42 09 02  00 00 03 1D 00 02 00 FE  xor AF
 A frame of ours that is not right (another format, a wrong length, more slots
 than there are) is dropped, and what was asked for before stays.
 
+## Buttons (from minor number 1, flag bit 0)
+
+A steering wheel button can do something in the UI without the CIC acting on it
+too. Which ones is up to the app, so another button needs no MCU flash.
+
+**`16/C2`**: up to 8 rules, 7 bytes each, sent like the list of messages:
+
+| Bytes | |
+| --- | --- |
+| 4 | key. Only 11 bit ids of the car's bus |
+| 1 | bits 0-2: which byte of the message. Bit 7: hold back; without it, the button is only counted |
+| 1 | mask: the button's bits in that byte |
+| 1 | those bits when it is not pressed |
+
+**`16/C3`** switches it on, or prolongs it. It has a time of its own, much shorter
+than that of `16/C0`, so that a button works as usual again soon after Linux stops.
+The app should send 3 s every second, and only while it really shows something the
+button is for.
+
+- A button is held back only while our picture is on the screen and Linux is
+  ready. The CIC then gets the message with those bits as if not pressed; the
+  other bits and all other messages are as the car sent them.
+- A press is held back as a whole or not at all. One that began before is let
+  through to its end, and one that is held back stays so until it is let go. To
+  change the rules, send `16/C3` with 0 first.
+- **`16/43`** comes when one is pressed or let go, and once at the start: its
+  counters then are where to count from. They go round after 255. No tap is lost,
+  however short. A press that is let through although its rule says hold back is
+  not counted.
+- `16/42` tells what the car sent, not what the CIC was shown.
+- The vendor's code in the MCU sees what the CIC sees. If voice is held back, its
+  own key for voice (`13/21`, 17) does not come either.
+- **Refused by the MCU**, whatever Linux sends: `0C8`, `130`, `1B8`, `1C2`, `1D2`, `1F6`,
+  `1F7`, `21A`, `24A`, `264`, `267`, `273`, `302`, `31D`, `336`, `365`, `36D`, `380`, `388`, `3AF`,
+  `3F9` and everything from `480` on. These are ignition, gear and reverse, the
+  controller, warnings, the car's type and number, sleep and diagnosis. A frame with one of
+  them is dropped as a whole.
+- Not for a message with a checksum: the MCU does not work out a new one.
+- **Only the CIC does not see the button.** Other units of the car hear the wheel
+  directly, so recirculate, for one, would most likely still work.
+
+Example: hold back "source" on the wheel (`1D6`, second byte, bit 6). The bits are
+from a public list and not yet checked in a car.
+
+```text
+FA 00 16 C2 0A 02 01 00  00 00 01 D6 81 40 00  xor AF
+FA 00 16 C3 02 02 03 xor AF
+FA .. 16 43 04 02 01 01 01  xor AF        pressed, for the first time
+```
+
 ## Versions
 
 - **The format** changes only when an older reader would misunderstand it. The app
@@ -98,7 +154,7 @@ In [OpenP2000](https://github.com/ygoz88/OpenP2000), `kernel-boot/k612/tools/p20
 know their meaning either:
 
 ```text
-{"signal":"mcu","format":2,"minor":0,"build":4,"slots":32,"platform":"bmw-cic"}
+{"signal":"mcu","format":2,"minor":1,"build":5,"slots":32,"platform":"bmw-cic"}
 {"signal":"can","bus":0,"id":797,"age":0,"d":[0,254]}
 ```
 

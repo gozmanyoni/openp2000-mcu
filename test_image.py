@@ -146,6 +146,7 @@ class Mcu:
         board.write(self.at["state"], b"\xa5" * 0x400)     # RAM is not empty after a restart
         self.ready(True)
         self.busy(False)
+        self.ours(True)
         self.call("init", ())
 
     def ready(self, on: bool) -> None:
@@ -153,6 +154,10 @@ class Mcu:
 
     def busy(self, on: bool) -> None:
         self.board.write(self.at["tx_busy"], bytes([on]))
+
+    def ours(self, on: bool) -> None:
+        """Our picture is on the screen, or the car's."""
+        self.board.write(self.at["picture"], struct.pack("<I", on << self.profile["test"]["picture_bit"]))
 
     def call(self, what: str, args: tuple[int, ...]) -> None:
         """One patched call. The vendor's function has to get the same arguments, once."""
@@ -195,12 +200,16 @@ class Mcu:
 
     is_ours = False
 
-    def can(self, ident: int, data: bytes, cic: bool = False, extended: bool = False, remote: bool = False) -> None:
+    def can(self, ident: int, data: bytes, cic: bool = False, extended: bool = False, remote: bool = False,
+            shown: bytes | None = None) -> None:
+        """A message; shown: what the vendor's code, and so the other bus, gets if not the same."""
         frame = struct.pack("<IIBBB", 0 if extended else ident, ident if extended else 0, extended, remote, len(data)) + data.ljust(8, b"\0") + b"\0"
         self.board.write(self.box, frame)
         self.call("CAN message from the CIC" if cic else "CAN message from the car", (self.box,))
-        if self.board.read(self.box, len(frame)) != frame:
-            raise Failure("a CAN message was changed on its way to the vendor's code")
+        want = frame if shown is None else frame[:11] + shown.ljust(8, b"\0") + frame[19:]
+        got = self.board.read(self.box, len(frame))
+        if got != want:
+            raise Failure(f"{ident:x} {data.hex()} reaches the vendor's code as {got[11:19].hex()}, expected {want[11:19].hex()}")
 
     def raw(self, frame: bytes, ours: bool) -> None:
         self.board.write(self.box, frame)
@@ -263,6 +272,26 @@ def passed_on(frames: list[bytes]) -> list[tuple[int, int, bytes]]:
     return out
 
 
+HIDE = 0x80
+IDLE, SOURCE, RECIRC, LOUDER, VOICE = (bytes.fromhex(x) for x in ("c00c", "c04c", "c01c", "c80c", "c00d"))   # 1D6, from a public list
+RULES = ((0x1D6, HIDE | 1, 0x40, 0), (0x1D6, 1, 0x10, 0), (0x1D6, HIDE | 0, 0x08, 0))      # hide source and louder, count recirculate
+
+
+def rules(*entries: tuple, first: int = 0, total: int | None = None) -> bytes:
+    """The payload of 16/C2; a rule is (key, byte and what to do, mask, at rest)."""
+    return asked(*entries, first=first, total=total)
+
+
+def presses(frames: list[bytes]) -> list[tuple[int, list[int]]]:
+    """What the 16/43 frames say: which are down, how often each was pressed."""
+    out = []
+    for f in frames:
+        if f[1] == 0x43:
+            expect("the format of 16/43", (f[0], f[2], f[3], len(f)), (GROUP, 3 + f[4], FORMAT, 6 + f[4]))
+            out.append((f[5], list(f[6:])))
+    return out
+
+
 CAR = {ident: bytes.fromhex(data) for ident, data in {     # what a car sends
     0x0AA: "0102032870170000", 0x0A8: "01800c0000000000", 0x1D0: "808a00cd00000000", 0x3B4: "acf3",
     0x330: "102701361b1b201a", 0x2CA: "7500", 0x31D: "00fe"}.items()}
@@ -288,7 +317,7 @@ def test_says_what_it_can(m: Mcu) -> None:
     m.command(0x13, 0x59, b"\2\0", ours=False)
     t = m.profile["test"]
     name = t["platform"].encode()
-    want = bytes([GROUP, 0x41, 8 + len(name), FORMAT, t["minor"], *t["build"].to_bytes(2, "big"), t["slots"], t["buses"], 0, 0]) + name
+    want = bytes([GROUP, 0x41, 8 + len(name), FORMAT, t["minor"], *t["build"].to_bytes(2, "big"), t["slots"], t["buses"], *t["flags"].to_bytes(2, "big")]) + name
     expect("after 13/59", m.tick(3), [want])
     m.raw(serial(0x13, 0x59, b"\2\0")[:-2] + b"\0\xaf", ours=False)
     expect("after a damaged 13/59", m.tick(3), [])
@@ -424,6 +453,143 @@ def test_never_in_the_way(m: Mcu) -> None:
     expect("afterwards", [f[1] for f in m.tick(5)], [0x41, 0x42])
 
 
+def test_holds_back_a_button(m: Mcu) -> None:
+    m.command(GROUP, 0xC2, rules(*RULES))
+    m.can(0x1D6, SOURCE)
+    m.can(0x1D6, IDLE)
+    expect("rules alone do and say nothing", m.tick(5), [])
+    m.command(GROUP, 0xC3, on(3))
+    expect("where the counters stand", presses(m.tick()), [(0, [0, 0, 0])])
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    expect("a press counts once", presses(m.tick(3)), [(1, [1, 0, 0])])
+    m.can(0x1D6, IDLE)
+    expect("let go", presses(m.tick(3)), [(0, [1, 0, 0])])
+    m.command(GROUP, 0xC3, on(3))
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    m.can(0x1D6, IDLE)
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    m.can(0x1D6, IDLE)
+    expect("no quick tap is lost", presses(m.tick()), [(0, [3, 0, 0])])
+    m.can(0x1D6, RECIRC)
+    expect("one that is only counted passes", presses(m.tick()), [(2, [3, 1, 0])])
+    m.can(0x1D6, b"\xc8\x5c", shown=b"\xc0\x1c")
+    expect("several at once, each by its own rule", presses(m.tick()), [(7, [4, 1, 1])])
+    m.can(0x1D6, IDLE)
+    for data in (VOICE, b"\xe0\x0c", b"\xd0\x0c", b"\xc4\x0c", b"\xc1\x0c", b""):
+        m.can(0x1D6, data)
+    m.can(0x1D6, SOURCE[:0] + b"\xc0")                 # too short for the byte
+    m.can(0x1D7, SOURCE)
+    m.can(0x1D6, SOURCE, cic=True)                     # never what the CIC sends to the car
+    m.can(0x1D6, SOURCE, extended=True)
+    m.can(0x1D6, SOURCE, remote=True)
+    expect("nothing else counts", presses(m.tick(3)), [(0, [4, 1, 1])])
+
+
+def test_at_rest_need_not_be_zero(m: Mcu) -> None:
+    m.command(GROUP, 0xC2, rules((0x1EE, HIDE | 7, 0x0F, 0x0C)))
+    m.command(GROUP, 0xC3, on(3))
+    m.can(0x1EE, b"\x55" * 7 + b"\xa3", shown=b"\x55" * 7 + b"\xac")
+    m.can(0x1EE, b"\x55" * 7 + b"\xac")
+    expect("pressed once", presses(m.tick())[-1], (0, [1]))
+
+
+def test_holding_back_ends_by_itself(m: Mcu) -> None:
+    m.command(GROUP, 0xC2, rules(*RULES))
+    m.command(GROUP, 0xC3, on(2))
+    m.tick(21)
+    m.can(0x1D6, SOURCE)
+    m.can(0x1D6, IDLE)
+    expect("2 s after the last word from Linux", m.tick(20), [])
+    m.command(GROUP, 0xC3, on(11))
+    m.command(GROUP, 0xC3, on(255))
+    m.can(0x1D6, SOURCE)
+    m.can(0x1D6, IDLE)
+    expect("no longer than 10 s can be asked for", m.tick(5), [])
+    m.command(GROUP, 0xC3, on(10))
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    m.can(0x1D6, IDLE)
+    m.command(GROUP, 0xC3, on(0))
+    m.can(0x1D6, SOURCE)
+    m.can(0x1D6, IDLE)
+    m.command(GROUP, 0xC3, on(10))
+    m.command(GROUP, 0xC2, rules())
+    m.can(0x1D6, SOURCE)
+
+
+def test_a_press_is_never_cut(m: Mcu) -> None:
+    """The CIC sees a press as a whole or not at all, whatever changes while the button is down."""
+    m.command(GROUP, 0xC2, rules(*RULES))
+    m.can(0x1D6, SOURCE)
+    m.command(GROUP, 0xC3, on(1))
+    m.can(0x1D6, SOURCE)
+    m.command(GROUP, 0xC2, rules(*RULES))
+    m.can(0x1D6, SOURCE)
+    expect("one that was not held back does not count", presses(m.tick()), [(0, [0, 0, 0])])
+    m.can(0x1D6, IDLE)
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    m.ours(False)
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    m.tick(12)
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    m.can(0x1D6, IDLE)
+    m.can(0x1D6, SOURCE)
+
+
+def test_only_with_our_picture(m: Mcu) -> None:
+    m.command(GROUP, 0xC2, rules(*RULES))
+    m.command(GROUP, 0xC3, on(10))
+    m.ours(False)
+    m.can(0x1D6, SOURCE)
+    m.can(0x1D6, IDLE)
+    expect("the car's picture: passed on and not counted", presses(m.tick())[-1], (0, [0, 0, 0]))
+    m.ours(True)
+    m.ready(False)
+    m.can(0x1D6, SOURCE)
+    m.can(0x1D6, IDLE)
+    m.ready(True)
+    m.can(0x1D6, SOURCE, shown=IDLE)
+
+
+def test_bad_rules(m: Mcu) -> None:
+    good, count = (0x1D6, HIDE | 1, 0x40, 0), m.profile["test"]["rules"]
+    m.command(GROUP, 0xC2, rules(good))
+    m.command(GROUP, 0xC3, on(10))
+    m.tick()
+    never = (0x0C8, 0x130, 0x1B8, 0x1C2, 0x1D2, 0x1F6, 0x1F7, 0x21A, 0x24A, 0x264, 0x267, 0x273, 0x302, 0x31D, 0x336, 0x365, 0x36D, 0x380,
+             0x388, 0x3AF, 0x3F9, 0x480, 0x4E2, 0x5E7, 0x6F1, 0x7FF, 0x800, CIC | 0x1EE, EXTENDED | 0x1EE)
+    bad = [rules((key, HIDE, 1, 0)) for key in never]
+    bad += [rules((0x1EE, HIDE, 1, 0), (0x130, HIDE, 1, 0)), rules((0x1EE, HIDE | 8, 1, 0)), rules((0x1EE, HIDE | 0x40, 1, 0)),
+            rules((0x1EE, HIDE, 0, 0)), rules((0x1EE, HIDE, 1, 2)), rules((0x1EE, HIDE, 1, 0))[:-1], b"\1" + rules((0x1EE, HIDE, 1, 0))[1:],
+            rules((0x1EE, HIDE, 1, 0), total=count + 1), rules((0x1EE, HIDE, 1, 0), first=1, total=1), b"", b"\2", b"\2\1"]
+    for payload in bad:
+        m.command(GROUP, 0xC2, payload)
+    for key in (*never[:26], 0x1EE):
+        m.can(key, b"\xff" * 8)
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    m.can(0x1D6, IDLE)
+    expect("the good rule stays", presses(m.tick()), [(0, [1])])
+    many = [(0x100 + n, HIDE | n, 1 << n, 0) for n in range(count)]
+    for first in range(0, count, 2):
+        m.command(GROUP, 0xC2, rules(*many[first:first + 2], first=first, total=count))
+    for n in range(count):
+        m.can(0x100 + n, b"\xff" * 8, shown=b"\xff" * n + bytes([255 ^ 1 << n]) + b"\xff" * (7 - n))
+    expect("as many as there may be, two at a time", presses(m.tick())[-1], (255, [1] * count))
+
+
+def test_both_together(m: Mcu) -> None:
+    """The relay tells what the car sent, not what the CIC is shown."""
+    m.command(GROUP, 0xC1, asked(*((0x100 + n, 1) for n in range(7)), first=0, total=32))
+    m.command(GROUP, 0xC1, asked((0x1D6, 1), first=31, total=32))
+    m.command(GROUP, 0xC0, on())
+    m.command(GROUP, 0xC2, rules(*RULES))
+    m.command(GROUP, 0xC3, on(3))
+    m.can(0x1D6, SOURCE, shown=IDLE)
+    frames = m.tick(3)
+    expect("the message as it came", passed_on(frames), [(0x1D6, 0, SOURCE)])
+    expect("and the press", presses(frames), [(1, [1, 0, 0])])
+
+
 def test_random_traffic(m: Mcu) -> None:
     """Anything goes in: well-formed frames come out and the vendor's RAM is left alone."""
     rnd = random.Random(1)
@@ -435,10 +601,10 @@ def test_random_traffic(m: Mcu) -> None:
         if kind < 5:
             m.can(rnd.choice(ids), rnd.randbytes(rnd.randrange(9)), rnd.random() < .3, rnd.random() < .1, rnd.random() < .1)
         elif kind == 5:
-            frame = bytearray(serial(GROUP, rnd.choice((0xC0, 0xC1, 0xC2)), bytes([rnd.choice((FORMAT, FORMAT, 1))]) + rnd.randbytes(rnd.randrange(56))))
+            frame = bytearray(serial(GROUP, rnd.choice((0xC0, 0xC1, 0xC4)), bytes([rnd.choice((FORMAT, FORMAT, 1))]) + rnd.randbytes(rnd.randrange(56))))
             if rnd.random() < .5:
                 frame[-2] ^= 1 + rnd.randrange(255)
-            m.raw(bytes(frame), frame == serial(frame[2], frame[3], bytes(frame[5:-2])) and frame[3] != 0xC2)
+            m.raw(bytes(frame), frame == serial(frame[2], frame[3], bytes(frame[5:-2])) and frame[3] != 0xC4)
         elif kind == 6:
             total = rnd.randrange(m.profile["test"]["slots"] + 1)
             first = rnd.randrange(total + 1)

@@ -13,7 +13,7 @@ P2000 with telemetry and other useful extras: gauges beside CarPlay and Android 
 and the car's own warnings on the screen. It is for people who own such a unit and want
 to get more out of it.
 
-- The vendor's firmware keeps doing its job. We add a small listen-only extension to it,
+- The vendor's firmware keeps doing its job. We add a small extension to it,
   and do not replace it or remove anything from it.
 - We studied the firmware only to make this extension work alongside it, and we publish
   our own code and notes, not the vendor's.
@@ -25,18 +25,24 @@ to get more out of it.
 
 ## What it is
 
-- **It only listens.** Our code sends nothing to the car and changes no message.
+- **It sends nothing to the car** and changes nothing on the car's bus.
+- **It can hide a button from the CIC, if asked.** From build 05 on, OpenP2000 can ask
+  for single buttons, such as one on the steering wheel, to be used for its own screen.
+  The CIC then sees them as not pressed, only while our picture is on the screen, and
+  as usual again within seconds after OpenP2000 stops asking. Ignition, gear, warnings
+  and the like cannot be hidden. OpenP2000 does not ask for it yet.
 - **There is no vendor software here,** only our code and the places it goes to.
   The patched package does contain the vendor's code: keep it to yourself.
 - **It is a project of its own.** [OpenP2000](https://github.com/ygoz88/OpenP2000) works without it and contains
   nothing of it. With it, OpenP2000 can show gauges and warnings.
-- **It is an experiment.** The version here (build 04) has run on **one car** (an
-  E90 M3 with CIC, 2026-12-28): it was flashed and the gauges show live values.
+- **It is an experiment.** Build 04 has run on **one car** (an E90 M3 with CIC,
+  2026-12-28): it was flashed and the gauges show live values. **The version here is
+  build 05, which has run in simulators only**; `patch.py` makes it with `--untested`.
   Going back to the vendor's own MCU firmware afterwards has not been tried.
 
 | Directory | For | State |
 | --- | --- | --- |
-| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 04 ran on one car |
+| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 04 ran on one car, build 05 on none |
 | none yet | Porsche PCM 3.x | not started, see [below](#another-platform) |
 
 The message format is in [PROTOCOL.md](PROTOCOL.md) and is the same for every
@@ -75,7 +81,8 @@ else. It checks that:
 - the two packages differ only in five calls, the version text and our code
   behind the end;
 - our code, run out of the patched package, passes every car message and every
-  command of the original system on to the vendor's code unchanged;
+  command of the original system on to the vendor's code unchanged, except a button
+  that is held back;
 - it stays silent until asked, stops by itself when the time asked for is over, and
   does not get in the way while the serial line is busy;
 - the messages it passes on match the format, damaged commands are
@@ -145,7 +152,7 @@ python3 patch.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin --untested --output own
 python3 test_image.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin own/LP2021_bmwCIC_App_v3.8.bin --untested
 ```
 
-`build.sh` needs clang and ARM GNU binutils. There are about 550 bytes left for
+`build.sh` needs clang and ARM GNU binutils. There are about 80 bytes left for
 more code; `patch.py` refuses what does not fit. Without `--untested`, `patch.py` only
 makes the package that was tested. With it, the unit shows `bmwCIC_OPTEST` as the
 MCU version. **Nobody has run such a package.** The test finds many mistakes but not
