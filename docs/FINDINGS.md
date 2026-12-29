@@ -317,12 +317,16 @@ tool that adds it to the vendor's package and the test are in
 car's bus.
 
 Build 05 (`bmwCIC_OP3805`) can also show single buttons to the CIC as not pressed
-(`16/C2`, `16/C3`, `16/43`). It has run in simulators only (2026-12-28), with the v3.8
+(`16/C2`, `16/C3`, `16/43`). In the simulator (2026-12-28), with the v3.8
 application around it: held back only with our picture (PC7), back to normal within 3 s
 after Linux stops, and nothing else changed on either bus. Setup of the sound chip
 comes up to 28 ms later than with the vendor's application; with build 04, which runs on the car,
-it is 27 ms. The codes of the wheel's buttons in `1D6` are from a public list and
-not checked in a car.
+it is 27 ms. The names of the wheel's buttons in `1D6` are from a public list.
+
+On the car (2026-12-29), build 05 on a second unit, wired in line with the CIC: the owner reported
+that it all works, first with OpenP2000 holding back the chosen button, then with all of `1D6`
+held back while a button is chosen. Before that the press that was to be learned made the CIC switch
+to its radio. No log was read.
 
 Build 04 (`bmwCIC_OP3804`) is a plain relay: Linux sends a list of
 messages (`16/C1`) and for how long (`16/C0`), and the MCU passes them on
@@ -330,7 +334,7 @@ messages (`16/C1`) and for how long (`16/C0`), and the MCU passes them on
 to `OP3803`, had another format, in which the MCU decoded eight values itself
 (`16/40`). The stock v3.8 application
 reports `bmwCIC_250707`, ignored `16/C0` in the simulator and is never sent any
-of it. No released image has any of this.
+of it. OpenP2000 uses this from 0.10.0 on.
 
 The MCU application's send buffer has 64 bytes, and its receive buffer lies right
 behind it, so no frame may be longer.

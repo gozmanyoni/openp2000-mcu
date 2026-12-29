@@ -6,8 +6,8 @@ app's matter, with one decoder for each family of cars. So a new car, another
 value or a wrong scale needs an app update and no MCU flash.
 
 The format is the same for every platform. This is an experiment; the
-format has run in one car (2026-12-28), see [README.md](README.md). Holding back
-buttons (minor number 1) has only run in simulators.
+format has run in one car (2026-12-28), and so has holding back buttons (minor
+number 1, 2026-12-29), see [README.md](README.md).
 
 ## Rules that stay whatever the version
 
@@ -123,8 +123,8 @@ button is for.
 - **Only the CIC does not see the button.** Other units of the car hear the wheel
   directly, so recirculate, for one, would most likely still work.
 
-Example: hold back "source" on the wheel (`1D6`, second byte, bit 6). The bits are
-from a public list and not yet checked in a car.
+Example: hold back "source" on the wheel (`1D6`, second byte, bit 6). The names
+of the bits are from a public list; not each was checked in a car.
 
 ```text
 FA 00 16 C2 0A 02 01 00  00 00 01 D6 81 40 00  xor AF

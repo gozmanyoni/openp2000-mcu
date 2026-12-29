@@ -30,19 +30,19 @@ to get more out of it.
   for single buttons, such as one on the steering wheel, to be used for its own screen.
   The CIC then sees them as not pressed, only while our picture is on the screen, and
   as usual again within seconds after OpenP2000 stops asking. Ignition, gear, warnings
-  and the like cannot be hidden. OpenP2000 does not ask for it yet.
+  and the like cannot be hidden. OpenP2000 asks for it from 0.11.0 on.
 - **There is no vendor software here,** only our code and the places it goes to.
   The patched package does contain the vendor's code: keep it to yourself.
 - **It is a project of its own.** [OpenP2000](https://github.com/ygoz88/OpenP2000) works without it and contains
   nothing of it. With it, OpenP2000 can show gauges and warnings.
-- **It is an experiment.** Build 04 has run on **one car** (an E90 M3 with CIC,
-  2026-12-28): it was flashed and the gauges show live values. **The version here is
-  build 05, which has run in simulators only**; `patch.py` makes it with `--untested`.
+- **It is an experiment.** The version here, build 05, has run on **one car** (an
+  E90 M3 with CIC, 2026-12-29), and build 04 before it: the gauges show live values, and
+  a button chosen in OpenP2000 no longer reaches the CIC.
   Going back to the vendor's own MCU firmware afterwards has not been tried.
 
 | Directory | For | State |
 | --- | --- | --- |
-| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 04 ran on one car, build 05 on none |
+| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 05 ran on one car |
 | none yet | Porsche PCM 3.x | not started, see [below](#another-platform) |
 
 The message format is in [PROTOCOL.md](PROTOCOL.md) and is the same for every
@@ -104,9 +104,8 @@ that. Read [SAFETY.md](https://github.com/ygoz88/OpenP2000/blob/main/docs/SAFETY
   platform or another MCU.
 - Note the MCU version the unit shows now (Settings > About).
 - Keep the vendor's original package within reach.
-- Install an OpenP2000 build with the gauges
-  ([pull request 26](https://github.com/ygoz88/OpenP2000/pull/26), not in a release yet); 0.9.2 and earlier do not
-  have them. Both have to speak the same format: with an MCU of build 03 the UI says
+- Install [OpenP2000](https://github.com/ygoz88/OpenP2000/releases) 0.10.0 or later for the gauges, 0.11.0 or later for the
+  wheel buttons; 0.9.2 and earlier have neither. Both have to speak the same format: with an MCU of build 03 the UI says
   "Update the MCU". The order of the two does not matter.
 
 Flash the MCU the way the vendor describes for its own MCU updates, with the car
@@ -115,12 +114,12 @@ from an SD card in the unit's own slot, with nothing else on the card. Do not cu
 the power meanwhile.
 
 The file `patch.py` writes has not itself been flashed: the package that ran on
-the car has the same patched application, but was prepared separately for that
-unit.
+the car differs from it in the version text only, `bmwCIC_OPTEST` in place of
+`bmwCIC_OP3805`.
 
 ## 4. In the car
 
-1. Settings > About: the MCU version starts with `bmwCIC_OP3804`.
+1. Settings > About: the MCU version starts with `bmwCIC_OP3805`.
 2. Knob, buttons, reverse camera, sound and calls work as before. If not, stop
    here.
 3. Settings > Car > Telemetry is there now; it is not with the original MCU
@@ -129,7 +128,9 @@ unit.
    and whether a supercharger can be chosen: engines that come with a turbo or a
    supercharger have no such rows. Boost is an **estimate** for a supercharger
    that was added, not a reading; there is none for turbo engines.
-5. Compare the values with the car's own displays before you rely on them. The
+5. Settings > Car > Wheel buttons: choose a button of the wheel and what it does. The
+   CIC should not react to it while our picture is on the screen, and as usual while its own is.
+6. Compare the values with the car's own displays before you rely on them. The
    car's instruments always count.
 
 A useful report has the car, year, engine and gearbox, the MCU version before
