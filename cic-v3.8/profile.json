@@ -12,9 +12,9 @@
   "flash_page": 2048,
   "code_at": "0x08018970",
   "source": "hook.c",
-  "source_sha256": "71c709456e2922392eaa741964b6b3af957dd3c9a6fd983322fa140ffe0d9094",
+  "source_sha256": "3cd2a753ee4aed858a2e13a586fd7fd0adb1b9f886ad63774936675f3021c89b",
   "code": "hook.hex",
-  "code_sha256": "c827a98f43321f680de0b615fb90c6da35689d1668ec329a0b3701d25503eb3d",
+  "code_sha256": "d655bd81325f17a73c3e52946ffaf30fbe5ed8d423ce7b1133d14b4ff7c97945",
   "version": {
     "at": "0x08017e53",
     "stock": "bmwCIC_250707",
@@ -54,7 +54,7 @@
       "what": "serial command",
       "at": "0x0800656e",
       "stock": "0x0800618c",
-      "hook": "0x08018bd8",
+      "hook": "0x08018be4",
       "symbol": "hook_cmd"
     }
   ],

@@ -77,7 +77,7 @@ static SMALL uint8_t *copy(uint8_t *to,const uint8_t *from,int n){ while(n--) *t
 static SMALL void heard(frame_t *f,uint32_t bus,void(*stock)(frame_t*)){
   unsigned n=f->dlc; if(f->rtr||n>8) goto out;
   uint32_t key=(f->ide?0x80000000|f->ext:f->id)|bus;
-  if((key&~(1<<29))==TESTER) S.time[AWAY]=1200;
+  if((key&~(1<<29))==TESTER){ S.time[AWAY]=1200; S.time[OPEN]=0; }   /* and what we had open is over: the answers are its own now */
   /* What fault codes need: does the engine stand still, and the answer of the unit that was asked. */
   if(key==0x0aa&&n>=6) S.time[STILL]=f->d[4]|f->d[5]?0:10;
   if(key==0x600+S.unit&&S.time[OPEN]&&n>=2&&f->d[0]==0xf1&&(uint8_t)(S.in-S.out)<PARTS){  /* full: the numbers of the parts show the gap */
@@ -116,9 +116,11 @@ __attribute__((used,section(".h.main"))) void hook_main(void){
   if(is){                                          /* to the unit; it waits while no mailbox is free */
     static const uint8_t say[3][7]={{0x30},{4,0x18,2,0xff,0xff},{3,0x14,0xff,0xff}};
     int gone=1;
-    if(!S.time[OPEN]) S.result=UNSENT;
-    else { S.ask.d[0]=S.unit; copy(S.ask.d+1,say[is-1],7);
-      LOCK; gone=stock_can(CAR,&S.ask)!=4; UNLOCK; if(gone) S.time[OPEN]=50; }
+    S.ask.d[0]=S.unit; copy(S.ask.d+1,say[is-1],7);
+    LOCK;                                          /* what allows it is looked at with nothing in between */
+    if(!S.time[OPEN]||(is==CLEAR+GO_ON&&!S.time[STILL])) S.result=UNSENT;
+    else if((gone=stock_can(CAR,&S.ask)!=4)) S.time[OPEN]=50;
+    UNLOCK;
     if(gone){ S.send=NOTHING; if(is!=GO_ON) S.say=1; } }
   if(READY!=1||TX_BUSY) return;                    /* never wait for the serial line */
   uint8_t *m=S.m, *p=m+4; int cmd;
@@ -162,15 +164,16 @@ static void list(uint8_t *b,unsigned n,int rules){  /* b: the payload, n: its le
   for(t=s+all;t<end;t++) t->seen=0;                /* those beyond a shorter list are left as they are, but forget */
   S.n[rules]=all; S.tell|=rules; UNLOCK; }
 
-/* One unit at a time, and what goes out is fixed above. Not to: the groups (from E0 on, and those that several units
+/* One unit at a time, and what goes out is fixed above. Not to: the groups (from DF on, and those that several units
  * hear), the CIC (63), which is on the other bus. The airbag unit (01) is only read. */
 static void codes(int unit,int job){
   int why=SENT, send=0, open=0;
-  if(job<READ||job>CLEAR||unit>=0xe0||unit==0x63||(job==CLEAR&&unit==1)) why=REFUSED;
+  LOCK;
+  if(job<READ||job>CLEAR||unit>=0xdf||unit==0x63||(job==CLEAR&&unit==1)) why=REFUSED;
   else if(S.time[AWAY]) why=OTHER;
   else if(job==CLEAR&&!S.time[STILL]) why=RUNNING;
   else { send=job+GO_ON; open=10; }
-  LOCK; S.unit=unit; S.job=job; S.result=S.say=why; S.in=S.out; S.send=send; S.time[OPEN]=open; UNLOCK; }
+  S.unit=unit; S.job=job; S.result=S.say=why; S.in=S.out; S.send=send; S.time[OPEN]=open; UNLOCK; }
 
 __attribute__((used,section(".h.cmd"))) void hook_cmd(uint8_t *b,int n){
   if(n==b[4]+7 && b[n-1]==0xaf && (uint8_t)stock_xor(b,n-2)==b[n-2]){

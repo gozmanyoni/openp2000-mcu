@@ -186,23 +186,25 @@ fixed in the MCU, so Linux still cannot send messages of its choice.
 
 | Result | |
 | --- | --- |
-| 0 | it is on the bus |
+| 0 | handed to the bus controller, which tries once: on a busy bus it can still be lost |
 | 1 | refused: no such job, a unit that is not asked, or clearing the airbags' (`01`) |
 | 2 | clearing, and the engine runs or its speed is not known |
 | 3 | another tester is at work |
-| 4 | there was no room on the bus for a second |
+| 4 | not sent: no room on the bus for a second, or what allows it ended while it waited |
 
 Then, with result 0, again with each message the unit sends (`600` + unit). A part is
 the length of the message and the seven bytes after its first one, which is the
 tester's address. The MCU does not put a long answer together and does not read it:
-that is the app's matter, and so is a unit that never answers. It listens until 5 s
-after the last message.
+that is the app's matter, and so is a unit that never answers or an answer with a gap:
+ask again. Only the unit's own `54` says that something was cleared. The MCU listens
+until 5 s after the last message.
 
 - **Nothing is sent without a `16/C4`,** one request each time, never repeated.
 - **Clearing only at a standstill of the engine,** as the car's `0AA` says it within
   the last second. No `0AA`, no clearing.
 - **Another tester has the car for itself:** after any `6F1` that is not ours, from
-  either side, both jobs are refused for 2 minutes.
+  either side, both jobs are refused for 2 minutes, and one that is under way ends:
+  nothing more is sent for it.
 - The airbags' codes can be read and not cleared.
 
 **Not known:** whether the engine, gearbox and brakes are reached from the bus the
