@@ -15,7 +15,7 @@ number 1, 2026-12-29), see [README.md](README.md).
   time it was given is over.
 - It never waits for the serial line; the vendor's own messages go first.
 - Up to minor number 1 no frame here can make it send on the car's bus. From minor number 2 on
-  (**simulator only so far**) there are exactly two things it can send, and only when Linux asks
+  (build 06, on one car since 2026-12-29) there are exactly two things it can send, and only when Linux asks
   for one: see [Asking the car something](#asking-the-car-something-from-minor-number-2-flag-bit-1)
   and [CHANGELOG.md](CHANGELOG.md).
 - What the CIC gets is changed in one case only: a button that Linux asked to hold
@@ -170,7 +170,7 @@ maker to `decoder`.
 
 ## Asking the car something (from minor number 2, flag bit 1)
 
-**Build 06, which has only run in a simulator.** Fault codes are not broadcast; each
+**From build 06 on**, on one car since 2026-12-29. Fault codes are not broadcast; each
 unit of the car has to be asked for its own. The MCU can do that and one thing more,
 have a unit clear them. Linux names the unit and the job; the bytes on the bus are
 fixed in the MCU, so Linux still cannot send messages of its choice.
@@ -207,9 +207,10 @@ until 5 s after the last message.
   nothing more is sent for it.
 - The airbags' codes can be read and not cleared.
 
-**Not known:** whether the engine, gearbox and brakes are reached from the bus the
-P2000 is on. Public recordings show units of that bus answering there. Those of the
-others were made on the car's diagnosis bus, behind the gateway.
+**On the car** (E90 M3, 2026-12-29) these answered: `01` airbags, `40` car access, `00` junction
+box, `60` cluster, `72` footwell module, `78` climate. Engine (`12`), gearbox (`18`) and stability
+control (`29`) did not. They are on another bus. Whether the gateway holds back the request or
+the answer is not known. `64` (parking sensors) and `20` (tyre pressure) did not answer either.
 
 **Stored values** (mileage and conditions when a fault came) are not part of this. Public
 descriptions name a request for the details of one fault (`17`) for the M3's engine; what

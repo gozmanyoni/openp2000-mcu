@@ -13,9 +13,9 @@ vendor's file ([README.md](README.md)).
 - The MCU also handles power, knob, buttons, camera and sound. A fault in our code can disturb them.
 - Values and warnings can be wrong, late or missing. The car's own instruments always count.
 
-## Build 06 (not finished)
+## Build 06 (2026-12-29)
 
-Made only with `--untested`, shows as `bmwCIC_OPTEST`. For a test build of OpenP2000.
+Shows as `bmwCIC_OP3806`. The fault codes need a version of OpenP2000 after 0.12.1; the rest works as with build 05.
 
 - Can ask one of the car's units for its fault codes, and have the unit clear them, when the driver
   chooses it in OpenP2000.
@@ -32,7 +32,11 @@ diagnosis requests, only when OpenP2000 asks for one.
   silent for 2 minutes after another tester was heard. Those are checks in our code, not certified
   safety functions. Use it parked.
 
-**Tried on:** nothing yet, a simulator only.
+- Engine, gearbox and stability control did not answer on the car it ran on: no codes from them does not
+  mean that they have none.
+
+**Tried on:** one car, an E90 M3 with CIC, on one day. Six units gave their codes. The junction box had two and none after
+clearing. The package that ran differs from the one you make in the version text only.
 
 ## Build 05 (2026-12-29)
 
