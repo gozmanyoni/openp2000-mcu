@@ -35,8 +35,10 @@ to get more out of it.
 
 ## What it is
 
-- **What it does to the car depends on the version.** At the moment it only reads from the
-  car. Later versions may do more. [CHANGELOG.md](CHANGELOG.md) has what each can do and its risks.
+- **What it does to the car depends on the version.** Up to build 05 it only reads from the car.
+  Build 06, the code here, can also ask the car's units for their fault codes and have them
+  cleared, when the driver chooses it in OpenP2000. **It has run in a simulator only:** see
+  [Build 06](#build-06-simulator-only). [CHANGELOG.md](CHANGELOG.md) has what each can do and its risks.
 - **It can hide a button from the CIC, if asked.** From build 05 on, OpenP2000 can ask
   for single buttons, such as one on the steering wheel, to be used for its own screen.
   The CIC then sees them as not pressed, only while our picture is on the screen, and
@@ -46,18 +48,32 @@ to get more out of it.
   The patched package does contain the vendor's code: keep it to yourself.
 - **It is a project of its own.** [OpenP2000](https://github.com/ygoz88/OpenP2000) works without it and contains
   nothing of it. With it, OpenP2000 can show gauges and warnings.
-- **It is an experiment.** The version here, build 05, has run on **one car** (an
+- **It is an experiment.** The version before this one, build 05, has run on **one car** (an
   E90 M3 with CIC, 2026-12-29), and build 04 before it: the gauges show live values, and
   a button chosen in OpenP2000 no longer reaches the CIC.
   Going back to the vendor's own MCU firmware afterwards has not been tried.
 
 | Directory | For | State |
 | --- | --- | --- |
-| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 05 ran on one car |
+| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 06, **simulator only**; build 05 ran on one car |
 | none yet | Porsche PCM 3.x | not started, see [below](#another-platform) |
 
 The message format is in [PROTOCOL.md](PROTOCOL.md) and is the same for every
 platform. If it ever changes, the UI says that the MCU needs an update.
+
+## Build 06: simulator only
+
+Do not flash it. `patch.py` refuses to make a package of it unless told `--untested`.
+
+- **It may not fit the boot loader.** Our code no longer fits into the last flash page
+  of the vendor's application and needs one more. No vendor package at hand is that
+  long, so whether the boot loader writes that page, or leaves half an application, is
+  not known.
+- **It sends on the car's bus,** which no build before it did.
+- In the simulator, with the vendor's application around it: everything the vendor's
+  code sends stays the same, and of ours only the documented requests appear.
+
+For a unit, use build 05: the commit before this one.
 
 ## 1. Patch
 

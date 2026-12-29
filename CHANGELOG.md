@@ -13,6 +13,27 @@ vendor's file ([README.md](README.md)).
 - The MCU also handles power, knob, buttons, camera and sound. A fault in our code can disturb them.
 - Values and warnings can be wrong, late or missing. The car's own instruments always count.
 
+## Build 06 (not finished)
+
+Made only with `--untested`, shows as `bmwCIC_OPTEST`. For a test build of OpenP2000.
+
+- Can ask one of the car's units for its fault codes, and have the unit clear them, when the driver
+  chooses it in OpenP2000.
+- Everything of build 05. Most of the code was rewritten to make room.
+
+**Access to the car:** reads, changes what the original radio gets, and **sends**: two fixed
+diagnosis requests, only when OpenP2000 asks for one.
+
+**Risks of its own:**
+
+- It writes to the car's bus. A fault in our code could disturb other units of the car.
+- Clearing erases what a workshop would look for. Note the codes first.
+- It clears only while the engine is known to stand still, never the airbags' codes, and it stays
+  silent for 2 minutes after another tester was heard. Those are checks in our code, not certified
+  safety functions. Use it parked.
+
+**Tried on:** nothing yet, a simulator only.
+
 ## Build 05 (2026-12-29)
 
 Shows as `bmwCIC_OP3805`. For OpenP2000 0.11.0 or later; the gauges also work with 0.10.0.

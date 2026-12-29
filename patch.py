@@ -67,6 +67,8 @@ def load(platform: str, untested: bool = False) -> tuple[dict, bytes]:
     if untested:
         profile["version"]["patched"] = profile["version"]["untested"]
         profile["patched_sha256"] = None
+    elif not profile["patched_sha256"]:
+        raise PatchError(f"{platform}: {profile['state']}. Only for a simulator: --untested")
     return profile, code
 
 
@@ -89,7 +91,9 @@ def patch_image(image: bytes, profile: dict, code: bytes) -> bytes:
     out = bytearray(image + b"\xff" * gap + code)
     out += b"\xff" * (-len(out) % 4)
     # A longer image must not make the boot loader touch a flash page the vendor's does not.
-    if (base + len(out) - 1) // page != (base + len(image) - 1) // page:
+    # Only a profile that says so may, and that is never one for flashing: load() wants --untested.
+    more = (base + len(out) - 1) // page - (base + len(image) - 1) // page
+    if more and (profile["patched_sha256"] or more > int(profile.get("another_page", False))):
         raise PatchError("the patched application would need another flash page")
 
     def replace(at: int, old: bytes, new: bytes, what: str) -> None:
@@ -129,7 +133,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.list:
         for name in platforms():
-            profile = load(name)[0]
+            profile = load(name, untested=True)[0]
             print(f"{name}: {profile['platform']}; {profile['state']}\n  needs {profile['package']['file']}")
         return 0
     if not (args.platform and args.package and args.output):
@@ -148,6 +152,8 @@ def main() -> int:
     print(f"{path}\n  SHA-256 {sha256(patched)}\n  reports itself as {profile['version']['patched']}\n"
           "  contains the vendor's code: do not share it. Test it with test_image.py before flashing.")
     if args.untested:
+        if profile.get("another_page"):
+            print("  DO NOT FLASH: it needs a flash page that the vendor's application does not use.")
         print("  UNTESTED: nobody has run this package. If the MCU does not start with it, the unit may lose\n"
               "  power control, knob and buttons, and no way to recover it has been tested.")
     return 0
