@@ -9,13 +9,14 @@ The format is the same for every platform. This is an experiment; the
 format has run in one car (2026-12-28), and so has holding back buttons (minor
 number 1, 2026-12-29), see [README.md](README.md).
 
-## Rules that stay whatever the version
+## Rules of every version so far
 
 - The MCU sends nothing of this until Linux asks, and stops by itself when the
   time it was given is over.
 - It never waits for the serial line; the vendor's own messages go first.
-- It never sends anything on, or changes anything on, the car's bus. No frame
-  here can make it.
+- It sends nothing on the car's bus and changes nothing on it. No frame here can
+  make it. Should a later version ever do so, that would be a new capability,
+  announced as such here and in the README, not a quiet change.
 - What the CIC gets is changed in one case only: a button that Linux asked to hold
   back, while our picture is on the screen, for 10 s at most after Linux last said so.
 - Positions and the chassis number are never written to a log.

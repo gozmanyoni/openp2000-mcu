@@ -2,6 +2,9 @@
 
 Written in plain words. This is not legal advice, and laws differ from place to place.
 
+- **Experimental, at your own risk.** Whoever installs this takes the full risk, whether a version
+  only reads from the car, hides a button from the original radio or, should one ever do so, sends
+  something to the car. The last would be the riskiest, and its README would say so.
 - **No warranty.** This comes as is, free of charge, with no promise that it works or suits your
   unit, and as far as the law allows without liability for any damage. Sections 15 to 17 of the
   [licence](LICENSE) are the terms that apply. An MCU that does not start may leave the unit
@@ -11,7 +14,7 @@ Written in plain words. This is not legal advice, and laws differ from place to 
 - **Independent.** Not affiliated with, sponsored by or endorsed by BMW, Porsche, Apple, Google,
   Mr12Volt (the unit's maker) or any seller. Their names only say what this works with, and belong
   to their owners.
-- **No vendor software here.** You need your own copy of the vendor's update package. Do not send
+- **No vendor software here.** Only our own patch, tools and notes. You need your own copy of the vendor's update package. Do not send
   packages, original or patched, extracted firmware or decompiler output, and do not share a
   patched package: it contains the vendor's code.
 - **Contributions** are under GPL-3.0-or-later and need a sign-off (`git commit -s`) by the

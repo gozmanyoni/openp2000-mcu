@@ -6,6 +6,16 @@ oil temperature but does not hand them to the screen. This project adds that
 to the vendor's firmware: `patch.py` takes **your copy** of the vendor's update
 package and writes a patched one.
 
+> **Experimental, and entirely at your own risk.** This changes the firmware of a
+> processor that is wired to your car. If you install it, you take the full risk: for
+> the unit, for the car and for how you use it. It can fail, show wrong values or leave
+> the unit unusable, and nobody here can repair it. There is no warranty of any kind.
+> This holds whatever a version does. This one sends nothing to the car. One that did
+> would carry more risk, and would say so here.
+>
+> It is not made, checked or approved by the unit's maker or by BMW. There is no vendor
+> software in this repository, only our patch and notes. See [NOTICES.md](NOTICES.md).
+
 ## Why this exists
 
 This is a hobby project by enthusiasts, for enthusiasts. The goal is to **extend** the
@@ -25,7 +35,9 @@ to get more out of it.
 
 ## What it is
 
-- **It sends nothing to the car** and changes nothing on the car's bus.
+- **It sends nothing to the car** and changes nothing on the car's bus. That is how this
+  version is built, not a certified safety function, and it does not hold for code that
+  somebody else has changed.
 - **It can hide a button from the CIC, if asked.** From build 05 on, OpenP2000 can ask
   for single buttons, such as one on the steering wheel, to be used for its own screen.
   The CIC then sees them as not pressed, only while our picture is on the screen, and
