@@ -1,24 +1,26 @@
 {
   "platform": "BMW CIC, vendor application v3.8",
-  "state": "builds 04, 05 and 06 have run on one car (E90 M3 with CIC, 2026-12-28 and 2026-12-29); going back to the vendor's firmware has not been tried",
+  "state": "build 07 has not run on a unit; build 06 has run on one car (E90 M3 with CIC, 2026-12-29)",
   "package": {
     "file": "LP2021_bmwCIC_App_v3.8.bin",
     "header": "2021_bmwCIC_v3.8",
     "size": 84340,
     "sha256": "b3933a63c1c7a22c9f79e47c7583f2cb4b3d543c7f14e80c154aa059c1099bcc"
   },
-  "patched_sha256": "33928ecdfdf53028b682b3d4238419de1fab8193f748e301e7e765c9561307bd",
+  "patched_sha256": null,
   "base": "0x08004000",
   "flash_page": 2048,
+  "flash_end": "0x08020000",
+  "pages_more": 1,
   "code_at": "0x08018970",
   "source": "hook.c",
-  "source_sha256": "3cd2a753ee4aed858a2e13a586fd7fd0adb1b9f886ad63774936675f3021c89b",
+  "source_sha256": "c243fe5bf83ae4f4d682faabb90077040081bab07a52bf83a0065acc5d07b9f9",
   "code": "hook.hex",
-  "code_sha256": "d655bd81325f17a73c3e52946ffaf30fbe5ed8d423ce7b1133d14b4ff7c97945",
+  "code_sha256": "df142eb76e37d359787da986930a6056580385bcce453f1cf0b4ea9d67477eef",
   "version": {
     "at": "0x08017e53",
     "stock": "bmwCIC_250707",
-    "patched": "bmwCIC_OP3806",
+    "patched": "bmwCIC_OP3807",
     "untested": "bmwCIC_OPTEST"
   },
   "calls": [
@@ -67,8 +69,8 @@
     "state": "0x20004000",
     "stack_top": "0x20003ff8",
     "platform": "bmw-cic",
-    "minor": 2,
-    "build": 6,
+    "minor": 3,
+    "build": 7,
     "slots": 32,
     "buses": 2,
     "flags": 3,

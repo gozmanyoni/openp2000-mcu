@@ -90,9 +90,12 @@ def patch_image(image: bytes, profile: dict, code: bytes) -> bytes:
         raise PatchError("our code does not follow the application")
     out = bytearray(image + b"\xff" * gap + code)
     out += b"\xff" * (-len(out) % 4)
-    # A longer image must not make the boot loader touch a flash page the vendor's does not.
-    if (base + len(out) - 1) // page != (base + len(image) - 1) // page:
-        raise PatchError("the patched application would need another flash page")
+    if base + len(out) > number(profile["flash_end"]):
+        raise PatchError(f"the patched application ends at {base + len(out):#x}, behind the chip's flash")
+    # How many flash pages more than the vendor's the boot loader has to write is said in the profile, not left to chance.
+    more = (base + len(out) - 1) // page - (base + len(image) - 1) // page
+    if more > profile.get("pages_more", 0):
+        raise PatchError(f"the patched application would need {more} more flash page(s) than the vendor's")
 
     def replace(at: int, old: bytes, new: bytes, what: str) -> None:
         offset = at - base

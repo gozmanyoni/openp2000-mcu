@@ -67,7 +67,7 @@ class McuPatchTests(unittest.TestCase):
         with self.assertRaisesRegex(mcu.PatchError, "the call"):
             at = mcu.number(profile["calls"][0]["at"]) - mcu.number(profile["base"])
             mcu.patch_image(image[:at] + bytes(4) + image[at + 4:], profile, code)
-        with self.assertRaisesRegex(mcu.PatchError, "flash page"):
+        with self.assertRaisesRegex(mcu.PatchError, "behind the chip's flash"):
             mcu.patch_image(image, profile, code + bytes(1 << 17))
 
     def test_untested_code_is_asked_for_and_reports_itself(self):
@@ -85,7 +85,7 @@ class McuPatchTests(unittest.TestCase):
                 self.assertEqual(patched[at:at + len(untested["version"]["patched"])].decode(), untested["version"]["patched"])
 
     def test_a_build_for_the_simulator_is_never_taken_for_a_unit(self):
-        """Without the hash of a tested package only as untested; and in the flash pages the vendor's has."""
+        """Without the hash of a tested package only as untested; and in no more flash pages than the profile says."""
         for platform in mcu.platforms():
             raw = json.loads((ROOT / platform / "profile.json").read_text())
             with self.subTest(platform):
@@ -97,7 +97,9 @@ class McuPatchTests(unittest.TestCase):
                 patched = mcu.patch_image(image, untested, code)
                 self.assertIn(code, patched)
                 page, base = untested["flash_page"], mcu.number(untested["base"])
-                self.assertEqual((base + len(patched) - 1) // page, (base + len(image) - 1) // page)
+                more = (base + len(patched) - 1) // page - (base + len(image) - 1) // page
+                self.assertEqual(more, untested.get("pages_more", 0))
+                self.assertLessEqual(base + len(patched), mcu.number(untested["flash_end"]))
                 with self.assertRaisesRegex(mcu.PatchError, "flash page"):
                     mcu.patch_image(image, untested, code + bytes(page))
 

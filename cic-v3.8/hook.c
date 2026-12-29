@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 Yoni Gozman
  *
- * Car data for the P2000, BMW CIC v3.8 (build 06): passes on the CAN messages Linux asks for, as they are,
+ * Car data for the P2000, BMW CIC v3.8 (build 07): passes on the CAN messages Linux asks for, as they are,
  * over the serial link there already is. It knows nothing of what they mean. PROTOCOL.md has the format.
  * It sends on the car's bus in one case only: if Linux asks one unit for its fault codes, or to clear them. The
  * requests are fixed here; Linux names the unit and which of the two, never the bytes. Clearing needs the engine at
@@ -38,10 +38,10 @@ typedef struct { uint32_t id, ext; uint8_t ide, rtr, dlc, d[8], fmi; } frame_t;
 #define OURS    (*(volatile uint32_t*)0x4001100c&1<<7)   /* PC7: our picture is on the screen, not the car's */
 #define LOCK    __asm__ volatile("cpsid i":::"memory")
 #define UNLOCK  __asm__ volatile("cpsie i":::"memory")
-enum { FORMAT=2, MINOR=2, BUILD=6, SLOTS=32, RULES=8, HOLD=0x80, LONGEST=10, BUSES=2,
+enum { FORMAT=2, MINOR=3, BUILD=7, SLOTS=32, RULES=8, HOLD=0x80, LONGEST=10, BUSES=2,
   PAYLOAD=57,        /* the stock send buffer has 64 bytes; 7 of them are the frame's own */
   AGAIN=50 };        /* what does not come any more is told again this often, in 0.1 s, with its age */
-enum { TESTER=0x6f1, READ=1, CLEAR=2, PARTS=64,     /* a power of two; the longest answer has 43 parts */
+enum { TESTER=0x6f1, CONTROLLER=0x267, READ=1, CLEAR=2, PARTS=64,     /* a power of two; the longest answer has 43 parts */
   SENT=0, REFUSED, RUNNING, OTHER, UNSENT };       /* the result in 16/44 */
 /* What counts down, in 0.1 s: messages are passed on; buttons are held back; another tester was heard; the engine is known
  * to stand still; the unit that was asked is listened to. */
@@ -83,23 +83,27 @@ static SMALL void heard(frame_t *f,uint32_t bus,void(*stock)(frame_t*)){
   if(key==0x600+S.unit&&S.time[OPEN]&&n>=2&&f->d[0]==0xf1&&(uint8_t)(S.in-S.out)<PARTS){  /* full: the numbers of the parts show the gap */
     uint8_t *p=S.part[S.in++%PARTS]; __builtin_memcpy(p,f->d,8); p[0]=n;
     S.time[OPEN]=50; if(p[1]>>4==1) S.send=GO_ON; }
+  /* The controller's buttons: byte 3 is 1 pressed, 2 held, 0 let go; the button itself stays in byte 5, which is 0 for a
+   * tilt or a push of the knob. */
+  int knob=key==CONTROLLER, state=f->d[3]&15;
   key=__builtin_bswap32(key);
   for(slot_t *s=S.slot,*e=s+SLOTS+S.n[1];s<e;s++){
     if(s->key!=key) continue;
     int mask=s->mask, rest=s->rest;
     if(s<S.slot+SLOTS){
+      if(knob&&(state!=1||!OURS)) continue;        /* Linux hears of presses only, and of none that is for the CIC's menus */
       if(mask && (!n || (f->d[0]&mask)!=rest)) continue;
       __builtin_memcpy(s->d,f->d,8);
       s->len=n; s->age=0; s->seen=s->fresh=1; continue; }
     /* A button of the car, on its way to the CIC: counted, and shown as not pressed if Linux asked for that. */
     unsigned i=s->at&7; if(i>=n) continue;
     int now=s->down, v=f->d[i];
-    if((v&mask)==rest) now=UP;
+    if((v&mask)==rest||(knob&&!state)) now=UP;
     else if(!now){
       now=!S.time[HIDING]?PASSED : !(s->at&HOLD)?COUNTED : READY==1&&OURS?HELD : PASSED;
       if(now!=PASSED) s->count++; }
     if(s->down!=now){ s->down=now; S.tell=1; }
-    if(now==HELD) f->d[i]=v^(v&mask)^rest; }
+    if(now==HELD){ if(knob) f->d[3]=0; else f->d[i]=v^(v&mask)^rest; } }   /* as the vendor's code does it with Back */
   out: stock(f); }
 __attribute__((used,section(".h.rx"))) void hook_rx(frame_t *f){ heard(f,0,stock_rx); }
 __attribute__((used,section(".h.rx2"))) void hook_rx2(frame_t *f){ heard(f,1<<29,stock_rx2); }
@@ -146,8 +150,10 @@ __attribute__((used,section(".h.main"))) void hook_main(void){
 
 /* Never held back: what the vendor's code or the CIC needs to run (ignition, gear, reverse, sleep, knob, the car's
  * type and number), the warnings, and from 480 on network management and diagnosis. Each as the step from the one before:
- * 0c8 130 1b8 1c2 1d2 1f6 1f7 21a 24a 264 267 273 302 31d 336 365 36d 380 388 3af 3f9 */
-static const uint8_t never[]={0xc8,0x68,0x88,0x0a,0x10,0x24,0x01,0x23,0x30,0x1a,0x03,0x0c,0x8f,0x1b,0x19,0x2f,0x08,0x13,0x08,0x27,0x4a};
+ * 0c8 130 1b8 1c2 1d2 1f6 1f7 21a 24a 264 273 302 31d 336 365 36d 380 388 3af 3f9 */
+static const uint8_t never[]={0xc8,0x68,0x88,0x0a,0x10,0x24,0x01,0x23,0x30,0x1a,0x0f,0x8f,0x1b,0x19,0x2f,0x08,0x13,0x08,0x27,0x4a};
+/* Of 267 only the buttons in byte 5, and not Menu (1) or Back (2): Menu always leads to the car's picture, and the knob
+ * and its tilts always work. */
 static void list(uint8_t *b,unsigned n,int rules){  /* b: the payload, n: its length; what is not right drops the frame */
   unsigned all=b[1], first=b[2], here=(n-3)/7;
   slot_t *s=S.slot, *end=s+SLOTS; if(rules){ s=end; end+=RULES; }
@@ -156,6 +162,7 @@ static void list(uint8_t *b,unsigned n,int rules){  /* b: the payload, n: its le
   if(rules) for(;q<stop;q+=7){                      /* rules are all looked at before one is taken */
     int key=q[2]<<8|q[3];
     if(q[0] || q[1] || key>=0x480 || (q[4]&~(HOLD|7)) || !q[5] || (q[6]&~q[5])) return;
+    if(key==CONTROLLER && (q[4]!=(HOLD|5) || (q[5]&3) || q[6])) return;
     for(unsigned i=0;i<sizeof never;i++) if(!(key-=never[i])) return; }
   LOCK; slot_t *t=s+first;
   for(q=b+3;q<stop;t++){ uint8_t *to=(uint8_t*)t; int other=0; if(!rules) t->every=q[4];    /* another interval is not another message */
