@@ -3,8 +3,8 @@
 Written in plain words. This is not legal advice, and laws differ from place to place.
 
 - **Experimental, at your own risk.** Whoever installs this takes the full risk, whether a version
-  only reads from the car, hides a button from the original radio or, should one ever do so, sends
-  something to the car. The last would be the riskiest, and its README would say so.
+  only reads from the car, changes what the original radio gets, or sends something to the car.
+  The more it does, the higher the risk. [CHANGELOG.md](CHANGELOG.md) has the risks of each version.
 - **No warranty.** This comes as is, free of charge, with no promise that it works or suits your
   unit, and as far as the law allows without liability for any damage. Sections 15 to 17 of the
   [licence](LICENSE) are the terms that apply. An MCU that does not start may leave the unit

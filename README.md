@@ -10,8 +10,8 @@ package and writes a patched one.
 > processor that is wired to your car. If you install it, you take the full risk: for
 > the unit, for the car and for how you use it. It can fail, show wrong values or leave
 > the unit unusable, and nobody here can repair it. There is no warranty of any kind.
-> This holds whatever a version does. This one sends nothing to the car. One that did
-> would carry more risk, and would say so here.
+> What a version can do, and what can go wrong with it, differs: read its entry in
+> [CHANGELOG.md](CHANGELOG.md) before you install it.
 >
 > It is not made, checked or approved by the unit's maker or by BMW. There is no vendor
 > software in this repository, only our patch and notes. See [NOTICES.md](NOTICES.md).
@@ -35,9 +35,8 @@ to get more out of it.
 
 ## What it is
 
-- **It sends nothing to the car** and changes nothing on the car's bus. That is how this
-  version is built, not a certified safety function, and it does not hold for code that
-  somebody else has changed.
+- **What it does to the car depends on the version.** At the moment it only reads from the
+  car. Later versions may do more. [CHANGELOG.md](CHANGELOG.md) has what each can do and its risks.
 - **It can hide a button from the CIC, if asked.** From build 05 on, OpenP2000 can ask
   for single buttons, such as one on the steering wheel, to be used for its own screen.
   The CIC then sees them as not pressed, only while our picture is on the screen, and
@@ -196,6 +195,7 @@ the smaller panel.
 
 | | |
 | --- | --- |
+| [CHANGELOG.md](CHANGELOG.md) | the versions: what each can do, and its risks |
 | [PROTOCOL.md](PROTOCOL.md) | the messages between the MCU and Linux |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | what is known of the MCU, its link to Linux, CAN and MOST |
 | `scripts/` | tools that inspect update files and exports for Ghidra; they work on files you supply |
