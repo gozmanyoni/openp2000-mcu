@@ -316,6 +316,13 @@ tool that adds it to the vendor's package and the test are in
 [`PROTOCOL.md`](../PROTOCOL.md). Nothing is added to or changed on the
 car's bus.
 
+Build 06 (`bmwCIC_OP3806`) can also ask a unit of the car for its fault codes and have it clear them
+(`16/C4`, `16/44`). On the car (2026-12-29, the second unit, in line with the CIC; from OpenP2000's log):
+airbags, car access, junction box, cluster, footwell module and climate answered to the first request.
+The junction box gave two codes, said yes to clearing, and had none a second later and at the next full
+reading. Parking sensors and tyre pressure were silent. Engine, gearbox and stability control were silent
+too, by the owner's report from the run before. The rest works as with build 05, by the same report.
+
 Build 05 (`bmwCIC_OP3805`) can also show single buttons to the CIC as not pressed
 (`16/C2`, `16/C3`, `16/43`). In the simulator (2026-12-28), with the v3.8
 application around it: held back only with our picture (PC7), back to normal within 3 s

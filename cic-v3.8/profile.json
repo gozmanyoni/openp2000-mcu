@@ -1,24 +1,24 @@
 {
   "platform": "BMW CIC, vendor application v3.8",
-  "state": "builds 04 and 05 have run on one car (E90 M3 with CIC, 2026-12-28 and 2026-12-29); going back to the vendor's firmware has not been tried",
+  "state": "builds 04, 05 and 06 have run on one car (E90 M3 with CIC, 2026-12-28 and 2026-12-29); going back to the vendor's firmware has not been tried",
   "package": {
     "file": "LP2021_bmwCIC_App_v3.8.bin",
     "header": "2021_bmwCIC_v3.8",
     "size": 84340,
     "sha256": "b3933a63c1c7a22c9f79e47c7583f2cb4b3d543c7f14e80c154aa059c1099bcc"
   },
-  "patched_sha256": "09daa603a4545e279bcc8b2114ca5f2b0e7afd53b55be8ea7473ad8078b346b4",
+  "patched_sha256": "33928ecdfdf53028b682b3d4238419de1fab8193f748e301e7e765c9561307bd",
   "base": "0x08004000",
   "flash_page": 2048,
   "code_at": "0x08018970",
   "source": "hook.c",
-  "source_sha256": "213787fae589647eec8506f806cc41fb0708b6a6220f641cb61f47ba11d0c7b9",
+  "source_sha256": "3cd2a753ee4aed858a2e13a586fd7fd0adb1b9f886ad63774936675f3021c89b",
   "code": "hook.hex",
-  "code_sha256": "58625917b16d0ed572a7f8e811aad69fde1feffd32dc26ebd33ac760bed9ec1e",
+  "code_sha256": "d655bd81325f17a73c3e52946ffaf30fbe5ed8d423ce7b1133d14b4ff7c97945",
   "version": {
     "at": "0x08017e53",
     "stock": "bmwCIC_250707",
-    "patched": "bmwCIC_OP3805",
+    "patched": "bmwCIC_OP3806",
     "untested": "bmwCIC_OPTEST"
   },
   "calls": [
@@ -33,28 +33,28 @@
       "what": "CAN message from the car",
       "at": "0x0800521a",
       "stock": "0x08006b18",
-      "hook": "0x08018990",
+      "hook": "0x0801899c",
       "symbol": "hook_rx"
     },
     {
       "what": "CAN message from the CIC",
       "at": "0x08005250",
       "stock": "0x08006f7a",
-      "hook": "0x080189b0",
+      "hook": "0x080189a8",
       "symbol": "hook_rx2"
     },
     {
       "what": "main loop",
       "at": "0x080072ec",
       "stock": "0x08005fa4",
-      "hook": "0x080189c8",
+      "hook": "0x080189b8",
       "symbol": "hook_main"
     },
     {
       "what": "serial command",
       "at": "0x0800656e",
       "stock": "0x0800618c",
-      "hook": "0x08018ba4",
+      "hook": "0x08018be4",
       "symbol": "hook_cmd"
     }
   ],
@@ -67,13 +67,14 @@
     "state": "0x20004000",
     "stack_top": "0x20003ff8",
     "platform": "bmw-cic",
-    "minor": 1,
-    "build": 5,
+    "minor": 2,
+    "build": 6,
     "slots": 32,
     "buses": 2,
-    "flags": 1,
+    "flags": 3,
     "rules": 8,
     "picture": "0x4001100c",
-    "picture_bit": 7
+    "picture_bit": 7,
+    "can": "0x0800aaac"
   }
 }

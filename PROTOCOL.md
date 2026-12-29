@@ -14,9 +14,10 @@ number 1, 2026-12-29), see [README.md](README.md).
 - The MCU sends nothing of this until Linux asks, and stops by itself when the
   time it was given is over.
 - It never waits for the serial line; the vendor's own messages go first.
-- At the moment it sends nothing on the car's bus: no frame here can make it. A later
-  version may; that is then a capability of its own, described here and in
-  [CHANGELOG.md](CHANGELOG.md).
+- Up to minor number 1 no frame here can make it send on the car's bus. From minor number 2 on
+  (build 06, on one car since 2026-12-29) there are exactly two things it can send, and only when Linux asks
+  for one: see [Asking the car something](#asking-the-car-something-from-minor-number-2-flag-bit-1)
+  and [CHANGELOG.md](CHANGELOG.md).
 - What the CIC gets is changed in one case only: a button that Linux asked to hold
   back, while our picture is on the screen, for 10 s at most after Linux last said so.
 - Positions and the chassis number are never written to a log.
@@ -44,9 +45,11 @@ the list goes out two entries at a time.
 | Linux to MCU | `16/C2` rules for buttons | rules in all, first rule in this frame, then the entries (2 as sent) |
 | Linux to MCU | `16/C3` hold back | for how many seconds, 1 to 10; 0 stops at once |
 | MCU to Linux | `16/43` presses | number of rules, which are down (one bit each, bit 0 the first), then a counter for each |
+| Linux to MCU | `16/C4` fault codes | unit, job |
+| MCU to Linux | `16/44` fault codes | unit, job, result, then up to 6 parts of 8 bytes |
 
 **`16/41`** comes once after each `13/59` (Linux is ready). Slots is how many
-messages the MCU can pass on (CIC: 32). Flag bit 0: it takes rules for buttons. The platform is the maker, `-` and the
+messages the MCU can pass on (CIC: 32). Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. The platform is the maker, `-` and the
 head unit, in small letters: `bmw-cic`. The app picks its decoder by the maker.
 
 **A key** names a message: 4 bytes, bits 0-28 the CAN id, bits 29-30 the bus,
@@ -157,6 +160,7 @@ know their meaning either:
 ```text
 {"signal":"mcu","format":2,"minor":1,"build":5,"slots":32,"platform":"bmw-cic"}
 {"signal":"can","bus":0,"id":797,"age":0,"d":[0,254]}
+{"signal":"faults","unit":18,"job":1,"result":0,"parts":[[4,2,88,0,0,0,0,0]]}
 ```
 
 In the UI (patch `openp2000-0549`), `cardata.rs` has the interface of a decoder
@@ -164,12 +168,53 @@ and the values it gives, in fixed units and each with its own lifetime;
 `bmw.rs` is the one for BMW. For another car, write a file like it and add its
 maker to `decoder`.
 
-## Asking the car something
+## Asking the car something (from minor number 2, flag bit 1)
 
-Not part of this. The boost of a turbo engine or stored fault codes are not
-broadcast; the car would have to be asked. If that ever comes, the MCU would hold
-a short fixed list of read-only requests, with a flag in `16/41`. Linux could
-still not send messages of its choice.
+**From build 06 on**, on one car since 2026-12-29. Fault codes are not broadcast; each
+unit of the car has to be asked for its own. The MCU can do that and one thing more,
+have a unit clear them. Linux names the unit and the job; the bytes on the bus are
+fixed in the MCU, so Linux still cannot send messages of its choice.
+
+**`16/C4`**: the unit's address (`12` is the engine of an E series BMW) and the job.
+
+| Job | On the car's bus, id `6F1` (KWP2000 in ISO 15765-2) |
+| --- | --- |
+| 1 read | `unit 04 18 02 FF FF`, and for a long answer `unit 30 00 00` once |
+| 2 clear | `unit 03 14 FF FF` |
+
+**`16/44`** comes once at once, without parts, and says what became of the request:
+
+| Result | |
+| --- | --- |
+| 0 | handed to the bus controller, which tries once: on a busy bus it can still be lost |
+| 1 | refused: no such job, a unit that is not asked, or clearing the airbags' (`01`) |
+| 2 | clearing, and the engine runs or its speed is not known |
+| 3 | another tester is at work |
+| 4 | not sent: no room on the bus for a second, or what allows it ended while it waited |
+
+Then, with result 0, again with each message the unit sends (`600` + unit). A part is
+the length of the message and the seven bytes after its first one, which is the
+tester's address. The MCU does not put a long answer together and does not read it:
+that is the app's matter, and so is a unit that never answers or an answer with a gap:
+ask again. Only the unit's own `54` says that something was cleared. The MCU listens
+until 5 s after the last message.
+
+- **Nothing is sent without a `16/C4`,** one request each time, never repeated.
+- **Clearing only at a standstill of the engine,** as the car's `0AA` says it within
+  the last second. No `0AA`, no clearing.
+- **Another tester has the car for itself:** after any `6F1` that is not ours, from
+  either side, both jobs are refused for 2 minutes, and one that is under way ends:
+  nothing more is sent for it.
+- The airbags' codes can be read and not cleared.
+
+**On the car** (E90 M3, 2026-12-29) these answered: `01` airbags, `40` car access, `00` junction
+box, `60` cluster, `72` footwell module, `78` climate. Engine (`12`), gearbox (`18`) and stability
+control (`29`) did not. They are on another bus. Whether the gateway holds back the request or
+the answer is not known. `64` (parking sensors) and `20` (tyre pressure) did not answer either.
+
+**Stored values** (mileage and conditions when a fault came) are not part of this. Public
+descriptions name a request for the details of one fault (`17`) for the M3's engine; what
+its answer means differs from unit to unit.
 
 ## Open
 

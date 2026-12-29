@@ -67,6 +67,8 @@ def load(platform: str, untested: bool = False) -> tuple[dict, bytes]:
     if untested:
         profile["version"]["patched"] = profile["version"]["untested"]
         profile["patched_sha256"] = None
+    elif not profile["patched_sha256"]:
+        raise PatchError(f"{platform}: {profile['state']}. Only for a simulator: --untested")
     return profile, code
 
 
@@ -129,7 +131,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.list:
         for name in platforms():
-            profile = load(name)[0]
+            profile = load(name, untested=True)[0]
             print(f"{name}: {profile['platform']}; {profile['state']}\n  needs {profile['package']['file']}")
         return 0
     if not (args.platform and args.package and args.output):

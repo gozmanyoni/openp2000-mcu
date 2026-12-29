@@ -139,11 +139,13 @@ class Mcu:
         self.calls = {c["what"]: mcu.number(c["at"]) for c in profile["calls"]}
         self.stock = {mcu.number(c["stock"]): c["what"] for c in profile["calls"]}
         self.sent: list[bytes] = []
-        for at in {*self.stock, self.at["send"], self.at["xor"], *(a + 4 for a in self.calls.values())}:
+        self.asked: list[tuple[int, bytes]] = []        # what went out on the car's bus
+        self.mailbox = True
+        for at in {*self.stock, self.at["send"], self.at["xor"], self.at["can"], *(a + 4 for a in self.calls.values())}:
             board.stop_at(at)
         # Above the stack top, far from the code's own state: what is handed to the code.
         self.box = RAM + 0x8000
-        board.write(self.at["state"], b"\xa5" * 0x400)     # RAM is not empty after a restart
+        board.write(self.at["state"], b"\xa5" * 0x800)     # RAM is not empty after a restart
         self.ready(True)
         self.busy(False)
         self.ours(True)
@@ -183,6 +185,13 @@ class Mcu:
                 head = b.read(r[0], 3)
                 self.sent.append(head + b.read(r[0] + 3, head[2]))
                 b.set_register(0, 1)
+            elif pc == self.at["can"]:
+                ident, ext, ide, rtr, size = struct.unpack("<IIBBB", b.read(r[1], 11))
+                if r[0] != 0x40006400 or what != "main loop" or (ext, ide, rtr, size) != (0, 0, 0, 8):
+                    raise Failure(f"{what}: an odd message for the car")
+                if self.mailbox:
+                    self.asked.append((ident, b.read(r[1] + 11, 8)))
+                b.set_register(0, 0 if self.mailbox else 4)
             elif pc == self.at["xor"]:
                 x = 0
                 for v in b.read(r[0], r[1]):
@@ -590,6 +599,136 @@ def test_both_together(m: Mcu) -> None:
     expect("and the press", presses(frames), [(1, [1, 0, 0])])
 
 
+READ, CLEAR = 1, 2
+SENT, REFUSED, RUNNING, OTHER, UNSENT = range(5)
+TURNS, STANDS = CAR[0x0AA], bytes.fromhex("0102030000000000")
+
+
+def codes(unit: int, job: int) -> bytes:
+    """The payload of 16/C4."""
+    return bytes([FORMAT, unit, job])
+
+
+def answers(frames: list[bytes]) -> list[tuple[int, int, int, list[bytes]]]:
+    """What the 16/44 frames say: unit, job, result, the unit's messages (length, then what follows F1)."""
+    out = []
+    for f in frames:
+        if f[1] == 0x44:
+            expect("the format of 16/44", (f[0], f[3], len(f) % 8, len(f) <= 55), (GROUP, FORMAT, 7, True))
+            out.append((f[4], f[5], f[6], [f[i:i + 8] for i in range(7, len(f), 8)]))
+    return out
+
+
+def test_reads_fault_codes(m: Mcu) -> None:
+    m.command(GROUP, 0xC4, codes(0x12, READ))
+    expect("the request", (answers(m.tick()), m.asked), ([(0x12, READ, SENT, [])], [(0x6F1, bytes.fromhex("12041802ffff0000"))]))
+    first = bytes.fromhex("f1100a5803279e24")
+    for other in (0x611, 0x613, 0x712):
+        m.can(other, first)
+    m.can(0x612, first, cic=True)
+    m.can(0x612, b"\xf2" + first[1:])
+    m.can(0x612, first, remote=True)
+    m.can(0x612, first, extended=True)
+    expect("others are not the answer", (answers(m.tick()), len(m.asked)), ([], 1))
+    m.can(0x612, first)
+    expect("the first part", answers(m.tick()), [(0x12, READ, SENT, [b"\x08" + first[1:]])])
+    expect("and: go on", m.asked[1:], [(0x6F1, bytes.fromhex("1230000000000000"))])
+    m.can(0x612, bytes.fromhex("f12127a72429"))
+    expect("a short one", answers(m.tick()), [(0x12, READ, SENT, [bytes.fromhex("062127a724290000")])])
+    m.tick(60)
+    m.can(0x612, first)
+    expect("too late", (answers(m.tick(2)), len(m.asked)), ([], 2))
+
+
+def test_a_long_answer(m: Mcu) -> None:
+    """The longest there is, as fast as the bus carries it, while the serial line is busy."""
+    m.command(GROUP, 0xC4, codes(0x72, READ))
+    m.tick()
+    m.busy(True)
+    parts = [bytes([0xF1, 0x10, 0xFF, 0x58, 84, 1, 2, 3])] + [bytes([0xF1, 0x20 | n & 15, *([n] * 6)]) for n in range(1, 43)]
+    for part in parts:
+        m.can(0x672, part)
+    expect("nothing waits for the serial line", (m.tick(), len(m.asked)), ([], 2))
+    m.busy(False)
+    got = [p for a in answers(m.tick(5)) for p in a[3]]
+    expect("every part, in order", got, [b"\x08" + p[1:] for p in parts])
+    for n in range(80):
+        m.can(0x672, bytes([0xF1, 0x20 | n & 15, *([n] * 6)]))
+    got = [p for a in answers(m.tick(6)) for p in a[3]]
+    expect("more than fit: the last are missing", [p[2] for p in got], list(range(64)))
+
+
+def test_clears_only_with_the_engine_off(m: Mcu) -> None:
+    def clear(unit: int = 0x12) -> int:
+        m.command(GROUP, 0xC4, codes(unit, CLEAR))
+        return answers(m.tick())[0][2]
+    expect("engine not known", clear(), RUNNING)
+    m.can(0x0AA, TURNS)
+    expect("engine on", clear(), RUNNING)
+    m.can(0x0AA, STANDS, cic=True)
+    expect("not from the head unit's side", clear(), RUNNING)
+    m.can(0x0AA, STANDS[:5])
+    expect("a short one says nothing", clear(), RUNNING)
+    expect("nothing went out", m.asked, [])
+    m.can(0x0AA, STANDS)
+    expect("engine off", (clear(), m.asked), (SENT, [(0x6F1, bytes.fromhex("120314ffff000000"))]))
+    m.can(0x0AA, STANDS)
+    expect("never the airbag unit", clear(0x01), REFUSED)
+    m.can(0x0AA, STANDS)
+    m.tick(11)
+    expect("not known any more", (clear(), len(m.asked)), (RUNNING, 1))
+
+
+def test_only_its_own_requests(m: Mcu) -> None:
+    m.can(0x0AA, STANDS)
+    for unit, job in [(0x12, 0), (0x12, 3), (0x12, 255), (0x63, READ), (0xE0, READ), (0xEF, CLEAR), (0xF1, READ), (0xFF, READ)]:
+        m.command(GROUP, 0xC4, codes(unit, job))
+        expect(f"{unit:02x}, job {job}", answers(m.tick()), [(unit, job, REFUSED, [])])
+    for payload in (b"", b"\2", b"\2\x12", b"\2\x12\1\0", b"\1\x12\1", b"\3\x12\1"):
+        m.command(GROUP, 0xC4, payload)
+    m.raw(serial(GROUP, 0xC4, codes(0x12, READ))[:-2] + b"\0\xaf", ours=False)
+    expect("not whole, or damaged", (m.tick(3), m.asked), ([], []))
+
+
+def test_gives_way_to_another_tester(m: Mcu) -> None:
+    for cic in (False, True):
+        m.can(0x6F1, bytes.fromhex("12021a8000000000"), cic=cic)
+        m.command(GROUP, 0xC4, codes(0x12, READ))
+        expect("another tester", (answers(m.tick()), m.asked), ([(0x12, READ, OTHER, [])], []))
+        m.tick(1205)
+    m.command(GROUP, 0xC4, codes(0x12, READ))
+    expect("two minutes after it", (answers(m.tick())[0][2], len(m.asked)), (SENT, 1))
+
+
+def test_no_room_on_the_bus(m: Mcu) -> None:
+    m.mailbox = False
+    m.command(GROUP, 0xC4, codes(0x12, READ))
+    expect("it waits a second", m.tick(8), [])
+    expect("and gives up", (answers(m.tick(4)), m.asked), ([(0x12, READ, UNSENT, [])], []))
+    m.command(GROUP, 0xC4, codes(0x12, READ))
+    m.mailbox = True
+    expect("the next one goes", (answers(m.tick())[0][2], len(m.asked)), (SENT, 1))
+    m.mailbox = False
+    m.can(0x612, bytes.fromhex("f1100a5803279e24"))
+    m.tick(2)
+    m.mailbox = True
+    m.tick()
+    expect("go on is sent as soon as it can be, once", len(m.asked), 2)
+
+
+def test_never_asks_by_itself(m: Mcu) -> None:
+    for ident, data in CAR.items():
+        m.can(ident, data)
+    for unit in (0x00, 0x12, 0x29, 0x60):
+        m.can(0x600 + unit, bytes.fromhex("f1100a5803279e24"))
+    m.command(GROUP, 0xC1, asked((0x612, 1)))
+    m.command(GROUP, 0xC0, on())
+    m.command(GROUP, 0xC2, rules(*RULES))
+    m.command(GROUP, 0xC3, on(3))
+    m.tick(20)
+    expect("nothing on the car's bus", m.asked, [])
+
+
 def test_random_traffic(m: Mcu) -> None:
     """Anything goes in: well-formed frames come out and the vendor's RAM is left alone."""
     rnd = random.Random(1)
@@ -601,10 +740,10 @@ def test_random_traffic(m: Mcu) -> None:
         if kind < 5:
             m.can(rnd.choice(ids), rnd.randbytes(rnd.randrange(9)), rnd.random() < .3, rnd.random() < .1, rnd.random() < .1)
         elif kind == 5:
-            frame = bytearray(serial(GROUP, rnd.choice((0xC0, 0xC1, 0xC4)), bytes([rnd.choice((FORMAT, FORMAT, 1))]) + rnd.randbytes(rnd.randrange(56))))
+            frame = bytearray(serial(GROUP, rnd.choice((0xC0, 0xC1, 0xC5)), bytes([rnd.choice((FORMAT, FORMAT, 1))]) + rnd.randbytes(rnd.randrange(56))))
             if rnd.random() < .5:
                 frame[-2] ^= 1 + rnd.randrange(255)
-            m.raw(bytes(frame), frame == serial(frame[2], frame[3], bytes(frame[5:-2])) and frame[3] != 0xC4)
+            m.raw(bytes(frame), frame == serial(frame[2], frame[3], bytes(frame[5:-2])) and frame[3] != 0xC5)
         elif kind == 6:
             total = rnd.randrange(m.profile["test"]["slots"] + 1)
             first = rnd.randrange(total + 1)
@@ -617,6 +756,7 @@ def test_random_traffic(m: Mcu) -> None:
     busy = m.at["tx_busy"] - RAM - 0x20
     expect("the vendor's RAM", after[:busy] + after[busy + 1:] == before[:busy] + before[busy + 1:], True)
     expect("messages were passed on", told > 50, True)
+    expect("nothing on the car's bus", m.asked, [])
 
 
 def check_files(vendor: bytes, patched: bytes, profile: dict, code: bytes) -> str:

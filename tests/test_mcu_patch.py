@@ -3,6 +3,7 @@
 """patch.py and test_image.py, without any vendor file."""
 import copy
 import hashlib
+import json
 import random
 import shutil
 import sys
@@ -15,9 +16,19 @@ import patch as mcu  # noqa: E402
 import test_image  # noqa: E402
 
 
+def load(platform: str):
+    """As patch.py has it; a profile that nobody has run on a unit only as untested, with its own version text."""
+    profile = json.loads((ROOT / platform / "profile.json").read_text())
+    if profile["patched_sha256"]:
+        return mcu.load(platform)
+    code = mcu.load(platform, untested=True)[1]
+    return profile, code
+
+
 def made_up(platform: str):
     """A profile and a package of random bytes that it fits."""
-    profile, code = mcu.load(platform)
+    profile, code = load(platform)
+    profile["patched_sha256"] = profile["patched_sha256"] or "0" * 64
     profile = copy.deepcopy(profile)
     base = mcu.number(profile["base"])
     image = bytearray(random.Random(1).randbytes(profile["package"]["size"] - mcu.HEADER_SIZE))
@@ -57,7 +68,7 @@ class McuPatchTests(unittest.TestCase):
             at = mcu.number(profile["calls"][0]["at"]) - mcu.number(profile["base"])
             mcu.patch_image(image[:at] + bytes(4) + image[at + 4:], profile, code)
         with self.assertRaisesRegex(mcu.PatchError, "flash page"):
-            mcu.patch_image(image, profile, code + bytes(4096))
+            mcu.patch_image(image, profile, code + bytes(1 << 17))
 
     def test_untested_code_is_asked_for_and_reports_itself(self):
         for platform in mcu.platforms():
@@ -73,6 +84,23 @@ class McuPatchTests(unittest.TestCase):
                 at = mcu.number(profile["version"]["at"]) - mcu.number(profile["base"])
                 self.assertEqual(patched[at:at + len(untested["version"]["patched"])].decode(), untested["version"]["patched"])
 
+    def test_a_build_for_the_simulator_is_never_taken_for_a_unit(self):
+        """Without the hash of a tested package only as untested; and in the flash pages the vendor's has."""
+        for platform in mcu.platforms():
+            raw = json.loads((ROOT / platform / "profile.json").read_text())
+            with self.subTest(platform):
+                if not raw["patched_sha256"]:
+                    with self.assertRaisesRegex(mcu.PatchError, "--untested"):
+                        mcu.load(platform)
+                untested, code = mcu.load(platform, untested=True)
+                image = made_up(platform)[2]
+                patched = mcu.patch_image(image, untested, code)
+                self.assertIn(code, patched)
+                page, base = untested["flash_page"], mcu.number(untested["base"])
+                self.assertEqual((base + len(patched) - 1) // page, (base + len(image) - 1) // page)
+                with self.assertRaisesRegex(mcu.PatchError, "flash page"):
+                    mcu.patch_image(image, untested, code + bytes(page))
+
     def test_calls_are_encoded_as_the_architecture_says(self):
         self.assertEqual(mcu.bl(0x08000000, 0x08000004).hex(), "00f000f8")
         self.assertEqual(mcu.bl(0x08000000, 0x08000000).hex(), "fff7feff")
@@ -83,7 +111,7 @@ class McuPatchTests(unittest.TestCase):
     def test_our_code_in_qemu(self):
         for platform in mcu.platforms():
             with self.subTest(platform):
-                profile, code = mcu.load(platform)
+                profile, code = load(platform)
                 self.assertEqual(test_image.run_tests(test_image.empty_image(profile, code), profile,
                                                       shutil.which("qemu-system-arm")), 0)
 

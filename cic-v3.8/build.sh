@@ -14,7 +14,7 @@ CROSS=${CROSS:-arm-none-eabi-}
 T=$(mktemp -d "${TMPDIR:-/tmp}/hook.XXXXXX"); trap 'rm -rf "$T"' EXIT
 AT=$(python3 -c 'import json; print(json.load(open("profile.json"))["code_at"])')
 ${CLANG:-clang} --target=thumbv7m-none-eabi -mcpu=cortex-m3 -mthumb -Oz -ffreestanding -fno-builtin \
-	-fomit-frame-pointer -mno-unaligned-access -Wall -c hook.c -o "$T/hook.o"
+	-fomit-frame-pointer -mllvm -disable-lsr -mllvm -disable-machine-licm -Wall -c hook.c -o "$T/hook.o"
 echo "SECTIONS{ . = $AT; .text : { *(.h.*) *(.text*) *(.rodata*) *(.data*) } /DISCARD/ : { *(.ARM.*) *(.comment*) *(.note*) } }" > "$T/l.ld"
 "${CROSS}ld" -T "$T/l.ld" "$T/hook.o" -o "$T/hook.elf"
 "${CROSS}objcopy" -O binary "$T/hook.elf" "$T/hook.bin"
