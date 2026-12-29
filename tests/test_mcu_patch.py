@@ -29,9 +29,6 @@ def made_up(platform: str):
     """A profile and a package of random bytes that it fits."""
     profile, code = load(platform)
     profile["patched_sha256"] = profile["patched_sha256"] or "0" * 64
-    profile["another_page"] = False
-    if len(code) > profile["flash_page"] // 2:      # its size is another test's matter
-        profile["flash_page"] = 1 << 17
     profile = copy.deepcopy(profile)
     base = mcu.number(profile["base"])
     image = bytearray(random.Random(1).randbytes(profile["package"]["size"] - mcu.HEADER_SIZE))
@@ -88,21 +85,21 @@ class McuPatchTests(unittest.TestCase):
                 self.assertEqual(patched[at:at + len(untested["version"]["patched"])].decode(), untested["version"]["patched"])
 
     def test_a_build_for_the_simulator_is_never_taken_for_a_unit(self):
-        """One more flash page than the vendor's: only untested, never with a hash that says it was tested."""
+        """Without the hash of a tested package only as untested; and in the flash pages the vendor's has."""
         for platform in mcu.platforms():
             raw = json.loads((ROOT / platform / "profile.json").read_text())
-            if raw["patched_sha256"]:
-                self.assertFalse(raw.get("another_page", False))
-                continue
             with self.subTest(platform):
-                with self.assertRaisesRegex(mcu.PatchError, "--untested"):
-                    mcu.load(platform)
+                if not raw["patched_sha256"]:
+                    with self.assertRaisesRegex(mcu.PatchError, "--untested"):
+                        mcu.load(platform)
                 untested, code = mcu.load(platform, untested=True)
                 image = made_up(platform)[2]
-                self.assertIn(code, mcu.patch_image(image, untested, code))
-                for change in ({"another_page": False}, {"patched_sha256": "0" * 64}):
-                    with self.assertRaisesRegex(mcu.PatchError, "flash page"):
-                        mcu.patch_image(image, {**untested, **change}, code)
+                patched = mcu.patch_image(image, untested, code)
+                self.assertIn(code, patched)
+                page, base = untested["flash_page"], mcu.number(untested["base"])
+                self.assertEqual((base + len(patched) - 1) // page, (base + len(image) - 1) // page)
+                with self.assertRaisesRegex(mcu.PatchError, "flash page"):
+                    mcu.patch_image(image, untested, code + bytes(page))
 
     def test_calls_are_encoded_as_the_architecture_says(self):
         self.assertEqual(mcu.bl(0x08000000, 0x08000004).hex(), "00f000f8")

@@ -65,15 +65,14 @@ platform. If it ever changes, the UI says that the MCU needs an update.
 
 Do not flash it. `patch.py` refuses to make a package of it unless told `--untested`.
 
-- **It may not fit the boot loader.** Our code no longer fits into the last flash page
-  of the vendor's application and needs one more. No vendor package at hand is that
-  long, so whether the boot loader writes that page, or leaves half an application, is
-  not known.
+- **Nobody has run it on a unit.** It fits into the flash pages of the vendor's
+  application, 60 bytes to spare, but most of our code was rewritten for that, the part
+  that has run on a car since build 04 included.
 - **It sends on the car's bus,** which no build before it did.
 - In the simulator, with the vendor's application around it: everything the vendor's
   code sends stays the same, and of ours only the documented requests appear.
 
-For a unit, use build 05: the commit before this one.
+For a unit, use build 05: commit `3b74906`.
 
 ## 1. Patch
 
@@ -180,7 +179,7 @@ python3 patch.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin --untested --output own
 python3 test_image.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin own/LP2021_bmwCIC_App_v3.8.bin --untested
 ```
 
-`build.sh` needs clang and ARM GNU binutils. There are about 80 bytes left for
+`build.sh` needs clang and ARM GNU binutils. There are about 60 bytes left for
 more code; `patch.py` refuses what does not fit. Without `--untested`, `patch.py` only
 makes the package that was tested. With it, the unit shows `bmwCIC_OPTEST` as the
 MCU version. **Nobody has run such a package.** The test finds many mistakes but not

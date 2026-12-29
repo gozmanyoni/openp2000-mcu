@@ -1,6 +1,6 @@
 {
   "platform": "BMW CIC, vendor application v3.8",
-  "state": "build 06 (fault codes) has run in the simulator only; it needs a flash page more than the vendor's application, and whether the boot loader writes that one is not known. Builds 04 and 05 have run on one car",
+  "state": "build 06 (fault codes) has run in the simulator only. Builds 04 and 05 have run on one car",
   "package": {
     "file": "LP2021_bmwCIC_App_v3.8.bin",
     "header": "2021_bmwCIC_v3.8",
@@ -12,9 +12,9 @@
   "flash_page": 2048,
   "code_at": "0x08018970",
   "source": "hook.c",
-  "source_sha256": "e86cbf41373dadebdea6cb6cfd6dd1eea7822d85ca15fcdcd21e3dc5072f5260",
+  "source_sha256": "71c709456e2922392eaa741964b6b3af957dd3c9a6fd983322fa140ffe0d9094",
   "code": "hook.hex",
-  "code_sha256": "5d1c827e7be7fcf1f6582d61e6f01916b91f441f532ae3d264c674d2c6d350ff",
+  "code_sha256": "c827a98f43321f680de0b615fb90c6da35689d1668ec329a0b3701d25503eb3d",
   "version": {
     "at": "0x08017e53",
     "stock": "bmwCIC_250707",
@@ -33,28 +33,28 @@
       "what": "CAN message from the car",
       "at": "0x0800521a",
       "stock": "0x08006b18",
-      "hook": "0x08018990",
+      "hook": "0x0801899c",
       "symbol": "hook_rx"
     },
     {
       "what": "CAN message from the CIC",
       "at": "0x08005250",
       "stock": "0x08006f7a",
-      "hook": "0x080189b4",
+      "hook": "0x080189a8",
       "symbol": "hook_rx2"
     },
     {
       "what": "main loop",
       "at": "0x080072ec",
       "stock": "0x08005fa4",
-      "hook": "0x080189f8",
+      "hook": "0x080189b8",
       "symbol": "hook_main"
     },
     {
       "what": "serial command",
       "at": "0x0800656e",
       "stock": "0x0800618c",
-      "hook": "0x08018ca8",
+      "hook": "0x08018bd8",
       "symbol": "hook_cmd"
     }
   ],
@@ -76,6 +76,5 @@
     "picture": "0x4001100c",
     "picture_bit": 7,
     "can": "0x0800aaac"
-  },
-  "another_page": true
+  }
 }
