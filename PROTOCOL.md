@@ -7,7 +7,8 @@ value or a wrong scale needs an app update and no MCU flash.
 
 The format is the same for every platform. This is an experiment; the
 format has run in one car (2026-12-28), and so has holding back buttons (minor
-number 1, 2026-12-29), see [README.md](README.md).
+number 1, 2026-12-29), see [README.md](README.md). What minor number 3 adds has run in a
+simulator only.
 
 ## Rules of every version so far
 
@@ -119,10 +120,12 @@ button is for.
 - The vendor's code in the MCU sees what the CIC sees. If voice is held back, its
   own key for voice (`13/21`, 17) does not come either.
 - **Refused by the MCU**, whatever Linux sends: `0C8`, `130`, `1B8`, `1C2`, `1D2`, `1F6`,
-  `1F7`, `21A`, `24A`, `264`, `267`, `273`, `302`, `31D`, `336`, `365`, `36D`, `380`, `388`, `3AF`,
+  `1F7`, `21A`, `24A`, `264`, `273`, `302`, `31D`, `336`, `365`, `36D`, `380`, `388`, `3AF`,
   `3F9` and everything from `480` on. These are ignition, gear and reverse, the
-  controller, warnings, the car's type and number, sleep and diagnosis. A frame with one of
+  knob, warnings, the car's type and number, sleep and diagnosis. A frame with one of
   them is dropped as a whole.
+- `267`, the controller, is refused as well up to minor number 2. From 3 on see
+  [below](#the-controllers-buttons-from-minor-number-3).
 - Not for a message with a checksum: the MCU does not work out a new one.
 - **Only the CIC does not see the button.** Other units of the car hear the wheel
   directly, so recirculate, for one, would most likely still work.
@@ -135,6 +138,27 @@ FA 00 16 C2 0A 02 01 00  00 00 01 D6 81 40 00  xor AF
 FA 00 16 C3 02 02 03 xor AF
 FA .. 16 43 04 02 01 01 01  xor AF        pressed, for the first time
 ```
+
+### The controller's buttons (from minor number 3)
+
+**In build 07. It has run on a car, but this part has been tried in a simulator only.** With the vendor's application a short press of
+a button beside the knob, except Back, shows the CIC's picture. A rule can hold single ones back,
+so that the picture stays and OpenP2000 can use the button.
+
+`267` as the E series sends it: byte 2 counts, the low half of byte 3 is 1 pressed, 2 held, 0 let go,
+byte 4 is `C0` for a button, byte 5 says which.
+
+- Only byte 5 and only with "hold back" (`85`), the value at rest 0. Not bit 0 (Menu) or bit 1
+  (Back). Any other rule for `267` drops the frame as a whole. So Menu always works as before, and
+  so do the knob, its push and its tilts.
+- The CIC gets the message with byte 3 as 0, the way the vendor's code hides Back from it.
+- `16/42` passes on presses of `267` only (byte 3 is 1), and only while our picture is on the
+  screen: what the driver does in the CIC's menus is not for Linux. The app hears no release.
+- **Before it sends such a rule the app must look at the minor number**: an older MCU would drop
+  the frame with all the rules in it.
+- Only for a controller on the car's bus (bus 0).
+
+Which bit is Radio, CD, Tel or Option was not checked in a car.
 
 ## Versions
 

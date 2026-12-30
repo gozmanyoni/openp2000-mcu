@@ -565,15 +565,18 @@ def test_bad_rules(m: Mcu) -> None:
     m.command(GROUP, 0xC2, rules(good))
     m.command(GROUP, 0xC3, on(10))
     m.tick()
-    never = (0x0C8, 0x130, 0x1B8, 0x1C2, 0x1D2, 0x1F6, 0x1F7, 0x21A, 0x24A, 0x264, 0x267, 0x273, 0x302, 0x31D, 0x336, 0x365, 0x36D, 0x380,
+    never = (0x0C8, 0x130, 0x1B8, 0x1C2, 0x1D2, 0x1F6, 0x1F7, 0x21A, 0x24A, 0x264, 0x273, 0x302, 0x31D, 0x336, 0x365, 0x36D, 0x380,
              0x388, 0x3AF, 0x3F9, 0x480, 0x4E2, 0x5E7, 0x6F1, 0x7FF, 0x800, CIC | 0x1EE, EXTENDED | 0x1EE)
     bad = [rules((key, HIDE, 1, 0)) for key in never]
+    # the controller: not Menu or Back, not another byte (the knob and its tilts), not only counted
+    bad += [rules((0x267, *rule)) for rule in ((HIDE | 5, 1, 0), (HIDE | 5, 2, 0), (HIDE | 5, 0xFF, 0), (HIDE | 3, 0x0F, 0), (HIDE | 4, 0xC0, 0),
+                                               (5, 0x10, 0), (HIDE | 5, 0x10, 0x10), (HIDE, 1, 0))]
     bad += [rules((0x1EE, HIDE, 1, 0), (0x130, HIDE, 1, 0)), rules((0x1EE, HIDE | 8, 1, 0)), rules((0x1EE, HIDE | 0x40, 1, 0)),
             rules((0x1EE, HIDE, 0, 0)), rules((0x1EE, HIDE, 1, 2)), rules((0x1EE, HIDE, 1, 0))[:-1], b"\1" + rules((0x1EE, HIDE, 1, 0))[1:],
             rules((0x1EE, HIDE, 1, 0), total=count + 1), rules((0x1EE, HIDE, 1, 0), first=1, total=1), b"", b"\2", b"\2\1"]
     for payload in bad:
         m.command(GROUP, 0xC2, payload)
-    for key in (*never[:26], 0x1EE):
+    for key in (*never[:25], 0x1EE):
         m.can(key, b"\xff" * 8)
     m.can(0x1D6, SOURCE, shown=IDLE)
     m.can(0x1D6, IDLE)
@@ -597,6 +600,40 @@ def test_both_together(m: Mcu) -> None:
     frames = m.tick(3)
     expect("the message as it came", passed_on(frames), [(0x1D6, 0, SOURCE)])
     expect("and the press", presses(frames), [(1, [1, 0, 0])])
+
+
+def test_the_controllers_buttons(m: Mcu) -> None:
+    """267: counter in byte 2, state in 3 (1 pressed, 2 held, 0 let go), C0 and the button in 4 and 5."""
+    at = lambda count, state, *what: bytes([0xE1, 0xFD, count, state, *what])
+    m.command(GROUP, 0xC1, asked((0x267, 1)))
+    m.command(GROUP, 0xC0, on())
+    m.command(GROUP, 0xC2, rules((0x267, HIDE | 5, 0x10, 0), (0x267, HIDE | 5, 0x20, 0)))
+    m.command(GROUP, 0xC3, on(10))
+    m.tick()
+    m.can(0x267, at(1, 1, 0xC0, 0x10), shown=at(1, 0, 0xC0, 0x10))
+    m.can(0x267, at(2, 2, 0xC0, 0x10), shown=at(2, 0, 0xC0, 0x10))
+    m.can(0x267, at(3, 0, 0xC0, 0x10))
+    frames = m.tick(3)
+    expect("the press, not what follows it", passed_on(frames), [(0x267, 0, at(1, 1, 0xC0, 0x10))])
+    expect("counted once", presses(frames)[-1], (0, [1, 0]))
+    for n, data in enumerate((at(0, 1, 0xC0, 1), at(0, 0, 0xC0, 1), at(0, 1, 0xC0, 2), at(0, 2, 0xC0, 2), at(0, 0, 0xC0, 2),
+                              at(0, 1, 0xDE, 0), at(0, 0, 0xDE, 0), at(0, 0x11, 0xDD, 0), at(0, 0x41, 0xDD, 0), at(0, 0, 0xDD, 0), at(0, 1, 0xC0, 8))):
+        m.can(0x267, at(10 + n, *data[3:]))
+    m.can(0x267, at(30, 1, 0xC0, 0x20), shown=at(30, 0, 0xC0, 0x20))
+    expect("another of them", presses(m.tick(3))[-1], (2, [1, 1]))
+    m.can(0x267, at(31, 0, 0xC0, 0x20))
+    m.tick(60)
+    m.ours(False)
+    m.can(0x267, at(32, 1, 0xC0, 0x10))
+    m.can(0x267, at(33, 2, 0xC0, 0x10))
+    m.ours(True)
+    m.can(0x267, at(34, 2, 0xC0, 0x10))
+    m.can(0x267, at(35, 0, 0xC0, 0x10))
+    expect("the car's picture: Linux does not hear it", [x for x in passed_on(m.tick(3)) if x[2][2] >= 32], [])
+    m.command(GROUP, 0xC2, rules((0x267, HIDE | 5, 0xFC, 0)))
+    m.can(0x267, at(40, 1, 0xC0, 8), shown=at(40, 0, 0xC0, 8))
+    m.can(0x267, at(41, 0, 0xC0, 8))
+    m.can(0x267, at(42, 1, 0xC0, 1))
 
 
 READ, CLEAR = 1, 2

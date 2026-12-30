@@ -36,11 +36,12 @@ to get more out of it.
 ## What it is
 
 - **What it does to the car depends on the version.** Up to build 05 it only reads from the car.
-  Build 06, the code here, can also ask the car's units for their fault codes and have them
+  From build 06 on it can also ask the car's units for their fault codes and have them
   cleared, when the driver chooses it in OpenP2000: see
-  [Build 06](#build-06-it-sends-on-the-cars-bus). [CHANGELOG.md](CHANGELOG.md) has what each can do and its risks.
+  [Build 06](#from-build-06-on-it-sends-on-the-cars-bus). [CHANGELOG.md](CHANGELOG.md) has what each can do and its risks.
 - **It can hide a button from the CIC, if asked.** From build 05 on, OpenP2000 can ask
-  for single buttons, such as one on the steering wheel, to be used for its own screen.
+  for single buttons, such as one on the steering wheel, to be used for its own screen;
+  from build 07 on also for buttons beside the iDrive knob.
   The CIC then sees them as not pressed, only while our picture is on the screen, and
   as usual again within seconds after OpenP2000 stops asking. Ignition, gear, warnings
   and the like cannot be hidden. OpenP2000 asks for it from 0.11.0 on.
@@ -48,24 +49,25 @@ to get more out of it.
   The patched package does contain the vendor's code: keep it to yourself.
 - **It is a project of its own.** [OpenP2000](https://github.com/ygoz88/OpenP2000) works without it and contains
   nothing of it. With it, OpenP2000 can show gauges and warnings.
-- **It is an experiment.** The version here, build 06, has run on **one car** (an
-  E90 M3 with CIC, 2026-12-29), and builds 04 and 05 before it: the gauges show live values,
+- **It is an experiment.** The version here, build 07, has run on **one car** (an
+  E90 M3 with CIC, 2026-12-30), and builds 04 to 06 before it: the gauges show live values,
   a button chosen in OpenP2000 no longer reaches the CIC, and fault codes were read and cleared.
+  The buttons beside the iDrive knob, new in build 07, have not been tried on a car.
   Going back to the vendor's own MCU firmware afterwards has not been tried.
 
 | Directory | For | State |
 | --- | --- | --- |
-| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 06 ran on one car |
+| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 07 ran on one car |
 | none yet | Porsche PCM 3.x | not started, see [below](#another-platform) |
 
 The message format is in [PROTOCOL.md](PROTOCOL.md) and is the same for every
 platform. If it ever changes, the UI says that the MCU needs an update.
 
-## Build 06: it sends on the car's bus
+## From build 06 on: it sends on the car's bus
 
 - No build before it did: it asks a unit for its fault codes, or to clear them, when the
   driver chooses it in OpenP2000. Use it parked. [CHANGELOG.md](CHANGELOG.md) has its risks.
-- **It has run on one car**, on one day. Six units answered. Engine, gearbox and stability control
+- **Build 06 has run on one car**, on one day. Six units answered. Engine, gearbox and stability control
   did not, and are not expected to from this bus.
 - If you do not want an MCU that can send, use build 05: commit `3b74906`.
 
@@ -134,13 +136,12 @@ parked and a steady supply. On the unit it was tried on, the MCU read the file
 from an SD card in the unit's own slot, with nothing else on the card. Do not cut
 the power meanwhile.
 
-The file `patch.py` writes has not itself been flashed: the package that ran on
-the car differs from it in the version text only, `bmwCIC_OPTEST` in place of
-`bmwCIC_OP3806`.
+The package of build 07 is one flash page longer than the vendor's. The boot loader
+of the one unit it was tried on took it; other units are not known.
 
 ## 4. In the car
 
-1. Settings > About: the MCU version starts with `bmwCIC_OP3806`.
+1. Settings > About: the MCU version starts with `bmwCIC_OP3807`.
 2. Knob, buttons, reverse camera, sound and calls work as before. If not, stop
    here.
 3. Settings > Car > Telemetry is there now; it is not with the original MCU
@@ -174,8 +175,9 @@ python3 patch.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin --untested --output own
 python3 test_image.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin own/LP2021_bmwCIC_App_v3.8.bin --untested
 ```
 
-`build.sh` needs clang and ARM GNU binutils. There are 44 bytes left for
-more code; `patch.py` refuses what does not fit. Without `--untested`, `patch.py` only
+`build.sh` needs clang and ARM GNU binutils. `patch.py` refuses code that
+needs more flash pages than `pages_more` in the profile, or that would end behind the
+chip's flash (`flash_end`). Without `--untested`, `patch.py` only
 makes the package that was tested. With it, the unit shows `bmwCIC_OPTEST` as the
 MCU version. **Nobody has run such a package.** The test finds many mistakes but not
 all of them, and a mistake can leave a unit that does not start and that nobody
