@@ -49,15 +49,15 @@ to get more out of it.
   The patched package does contain the vendor's code: keep it to yourself.
 - **It is a project of its own.** [OpenP2000](https://github.com/ygoz88/OpenP2000) works without it and contains
   nothing of it. With it, OpenP2000 can show gauges and warnings.
-- **It is an experiment.** The version here, build 07, has **not run on a unit**. Build 06
-  (commit `b06c32f`) has run on **one car** (an
-  E90 M3 with CIC, 2026-12-29), and builds 04 and 05 before it: the gauges show live values,
+- **It is an experiment.** The version here, build 07, has run on **one car** (an
+  E90 M3 with CIC, 2026-12-30), and builds 04 to 06 before it: the gauges show live values,
   a button chosen in OpenP2000 no longer reaches the CIC, and fault codes were read and cleared.
+  The buttons beside the iDrive knob, new in build 07, have not been tried on a car.
   Going back to the vendor's own MCU firmware afterwards has not been tried.
 
 | Directory | For | State |
 | --- | --- | --- |
-| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 07 not flashed yet; build 06 ran on one car |
+| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 07 ran on one car |
 | none yet | Porsche PCM 3.x | not started, see [below](#another-platform) |
 
 The message format is in [PROTOCOL.md](PROTOCOL.md) and is the same for every
@@ -136,9 +136,8 @@ parked and a steady supply. On the unit it was tried on, the MCU read the file
 from an SD card in the unit's own slot, with nothing else on the card. Do not cut
 the power meanwhile.
 
-No package of build 07 has been flashed. It is one flash page longer than the
-vendor's, and whether the boot loader takes that is not known. For now `patch.py`
-makes it with `--untested` only, and the unit then shows `bmwCIC_OPTEST`.
+The package of build 07 is one flash page longer than the vendor's. The boot loader
+of the one unit it was tried on took it; other units are not known.
 
 ## 4. In the car
 

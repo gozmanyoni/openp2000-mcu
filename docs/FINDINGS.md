@@ -316,6 +316,11 @@ tool that adds it to the vendor's package and the test are in
 [`PROTOCOL.md`](../PROTOCOL.md). Nothing is added to or changed on the
 car's bus.
 
+Build 07 (`bmwCIC_OP3807`) can also hold back the controller's buttons (rules for `267`). It is one flash page
+longer. On the car (2026-12-30, the second unit): the boot loader took it from the SD card, the MCU reported
+build 7, minor number 3, and a button of the steering wheel changed OpenP2000's page at each of 9 presses (from its log).
+A button of the controller has been tried in the simulator only.
+
 Build 06 (`bmwCIC_OP3806`) can also ask a unit of the car for its fault codes and have it clear them
 (`16/C4`, `16/44`). On the car (2026-12-29, the second unit, in line with the CIC; from OpenP2000's log):
 airbags, car access, junction box, cluster, footwell module and climate answered to the first request.

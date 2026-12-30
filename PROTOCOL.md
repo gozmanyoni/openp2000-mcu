@@ -141,7 +141,7 @@ FA .. 16 43 04 02 01 01 01  xor AF        pressed, for the first time
 
 ### The controller's buttons (from minor number 3)
 
-**In build 07, which has not run on a unit.** With the vendor's application a short press of
+**In build 07. It has run on a car, but this part has been tried in a simulator only.** With the vendor's application a short press of
 a button beside the knob, except Back, shows the CIC's picture. A rule can hold single ones back,
 so that the picture stays and OpenP2000 can use the button.
 

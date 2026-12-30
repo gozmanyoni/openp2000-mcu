@@ -13,9 +13,9 @@ vendor's file ([README.md](README.md)).
 - The MCU also handles power, knob, buttons, camera and sound. A fault in our code can disturb them.
 - Values and warnings can be wrong, late or missing. The car's own instruments always count.
 
-## Build 07 (not flashed yet)
+## Build 07 (2026-12-30)
 
-Shows as `bmwCIC_OP3807`. **It has run in a simulator only.** Needs a version of OpenP2000 that knows
+Shows as `bmwCIC_OP3807`. Needs a version of OpenP2000 after 0.13.1 for
 the controller's buttons; the rest works as with build 06.
 
 - Can hide single buttons beside the iDrive knob (Radio, CD, Tel, Option and the like) from the original
@@ -28,11 +28,13 @@ the controller's buttons; the rest works as with build 06.
 **Risks of its own:**
 
 - **The file is longer than any before.** It uses one more 2 KB page of the chip's flash than the vendor's
-  package and build 06. It ends 28 KB before the end of the flash, and `patch.py` checks that. Whether the
-  boot loader takes a longer file has not been tried on a unit. If it does not, the MCU may not start.
+  package and build 06. It ends 28 KB before the end of the flash, and `patch.py` checks that. The
+  boot loader of the one unit it was tried on took it. If another does not, the MCU may not start.
 - A button beside the knob may not lead to the original radio although it should. Menu still does.
 
-**Tried on:** no unit.
+**Tried on:** one car, an E90 M3 with CIC, on one day. It was flashed from an SD card and ran, and a button of the steering wheel
+worked in OpenP2000. **A button beside the knob has not been tried on a car,** a simulator only. The package
+that ran differs from the one you make in the version text only.
 
 ## Build 06 (2026-12-29)
 
