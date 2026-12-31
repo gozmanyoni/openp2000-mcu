@@ -15,24 +15,25 @@ vendor's file ([README.md](README.md)).
 - The MCU also handles power, knob, buttons, camera and sound. A fault in our code can disturb them.
 - Values and warnings can be wrong, late or missing. The car's own instruments always count.
 
-## Porsche PCM 3.0, build 3 (2026-12-30)
+## Porsche PCM 3.0, build 4 (2026-12-31)
 
-Shows as `PCM3.0PDK990103B`, made with `--untested` as `PCM3.0PDK990000B`. For the PCM 3.0 with PDK and the
+Shows as `PCM3.0PDK990104B`, made with `--untested` as `PCM3.0PDK990000B`. For the PCM 3.0 with PDK and the
 vendor's v3.3 only. More on [its page](docs/platforms/porsche-pcm30.md).
 
 - Passes on up to nine of the car's messages that OpenP2000 asks for.
-- On the steering wheel, while OpenP2000's picture is on the screen: the diamond is "next track", Back is Back, and
-  the right knob is the PCM's own knob.
+- What the programmable button (marked with a diamond) and the two phone buttons of the steering wheel do is chosen in
+  OpenP2000, as on the BMW. The vendor's application no longer switches the screen when such a button is pressed.
+- Back and the right knob of the steering wheel work like the PCM's own.
 
 **Access to the car:** reads only. It never sends on the car's bus.
 
 **Risks of its own:**
 
-- The PCM hears the steering wheel by itself. If it has a function for a button too, both act.
+- The PCM hears the steering wheel by itself. What is set there for a button happens too.
 - That the knob's value `06` means "down", and that fast turns count two steps, is assumed.
 
-**Tried on:** **no unit.** An emulator with the vendor's application only. Builds 1 (messages) and 2 (the diamond) ran on one
-car, a 997.2 with PDK, on 2026-12-30.
+**Tried on:** **no unit.** Of its forerunners, builds 1 (messages) and 2 (the programmable button, fixed to "next
+track") ran on one car, a 997.2 with PDK, on 2026-12-30. Build 3 was never flashed.
 
 ## Build 07 (2026-12-30)
 

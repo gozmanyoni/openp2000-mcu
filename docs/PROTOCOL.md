@@ -50,7 +50,7 @@ the list goes out two entries at a time.
 | MCU to Linux | `16/44` fault codes | unit, job, result, then up to 6 parts of 8 bytes |
 
 **`16/41`** comes once after each `13/59` (Linux is ready). Slots is how many
-messages the MCU can pass on (CIC: 32, PCM 3.0: 9). Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. Bit 15: it can send [`16/4E`](#every-change-164e-flag-bit-15). The platform is the maker, `-` and the
+messages the MCU can pass on (CIC: 32, PCM 3.0: 9). Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. The platform is the maker, `-` and the
 head unit, in small letters: `bmw-cic`, `porsche-pcm30`. The app picks its decoder by the maker.
 
 **A key** names a message: 4 bytes, bits 0-28 the CAN id, bits 29-30 the bus,
@@ -160,23 +160,23 @@ byte 4 is `C0` for a button, byte 5 says which.
 
 Which bit is Radio, CD, Tel or Option was not checked in a car.
 
-## Every change: `16/4E` (flag bit 15)
+## The steering wheel of the Porsche (`porsche-pcm30`)
 
-Only the Porsche PCM 3.0's MCU has it. It is for recordings, such as finding out what a button sends:
-`16/42` tells the latest state and can miss a tap shorter than 0.1 s. OpenP2000 itself does not use it.
+`16/C2` and `16/C3` as [above](#buttons-from-minor-number-1-flag-bit-0), but:
 
-An entry of `16/C1` with the interval 0 asks for it. Beside `16/42` the MCU then sends **`16/4E`**: the
-format, how many changes were lost since the start (1 byte, stays at 255), then for each change its id
-(2 bytes), length (1) and bytes. The MCU keeps up to 16 changes until they are sent.
+- The PCM hears the wheel by itself. "Hold back" keeps a press from the vendor's code in the MCU, not from the PCM.
+- Only `512`, byte 0, always with "hold back" (`80`), at rest 0, and not bit 2 (Back). Any other rule drops the frame.
+- Bit 0, which makes the vendor's code switch the screen, is held back also while the screen shows the PCM.
+- `16/42` does not show a press that began while the screen showed the PCM: that one was for the PCM.
+- There is no `16/43`. The app takes the presses from `16/42`; one shorter than 0.1 s can be missed.
 
 ## What differs between platforms
 
 | | `bmw-cic` | `porsche-pcm30` |
 | --- | --- | --- |
 | Messages | 32, both buses, 11 and 29 bit ids | 9, the car's bus only, 11 bit ids only |
-| Buttons | `16/C2`, `16/C3`, `16/43`: the app says which | none of these; fixed in the MCU, they come as the usual `13/21` |
+| Buttons | `16/C2`, `16/C3`, `16/43`; hidden from the head unit | `16/C2`, `16/C3`; hidden from the vendor's code only, the PCM hears them |
 | Fault codes | `16/C4`, `16/44` | none, it never sends on the car's bus |
-| Every change | none | `16/4E` |
 
 [PLATFORMS.md](PLATFORMS.md) says why. The app goes by `16/41`, not by the name of the car.
 

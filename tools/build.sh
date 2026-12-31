@@ -23,7 +23,7 @@ echo "SECTIONS{ . = $AT; .text : { *(.h.*) *(.text*) *(.rodata*) *(.data*) } /DI
 "${CROSS}ld" -T "$T/l.ld" "$T/hook.o" -o "$T/hook.elf"
 "${CROSS}objcopy" -O binary "$T/hook.elf" "$T/hook.bin"
 python3 -c 'import sys; d = open(sys.argv[1], "rb").read(); print("\n".join(d[i:i + 32].hex() for i in range(0, len(d), 32)))' "$T/hook.bin" > "$T/hook.hex"
-if [ "${1:-}" = --write ]; then
+if [ "${2:-}" = --write ]; then
 	cp "$T/hook.hex" hook.hex
 	"${CROSS}nm" "$T/hook.elf" > "$T/names"
 	python3 - "$T/hook.bin" "$T/names" <<'END'

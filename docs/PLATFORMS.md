@@ -6,8 +6,8 @@ message format are shared; the C code is not.
 
 ## Why the C code is not shared
 
-- **Little room.** The Porsche's code has to end in the vendor's last flash page: 48 bytes are left.
-  A common file with switches for both would be larger.
+- **Little room.** The Porsche's code has to end in the vendor's last flash page, and
+  nearly fills it. A common file with switches for both would be larger.
 - **Little in common.** The list of messages, `16/41` and `16/42` are alike. The filter of the CAN
   controller, the buttons, the second bus, the fault codes and all addresses are not.
 - **Risk.** A change for one car would change the tested code of the other, and each has to be
@@ -37,8 +37,8 @@ So a fix in one `hook.c` has to be looked at for the others by hand.
 | | `bmw-cic/v3.8` | `porsche-pcm30/v3.3` |
 | --- | --- | --- |
 | Place in the car | between the car and the CIC, on two buses | beside the PCM, listens on one bus |
-| Buttons of the steering wheel | can be hidden from the CIC, so the app chooses which | the PCM hears them itself, nothing can be hidden from it |
-| Who decides what a button does | the app (`16/C2`) | the MCU, for three controls of the wheel |
+| Buttons of the steering wheel | can be hidden from the CIC | the PCM hears them itself; they can only be hidden from the vendor's code in the MCU |
+| Who decides what a button does | the app (`16/C2`) | the app (`16/C2`); Back and the right knob work like the PCM's own |
 | Messages that reach our code | those of both buses | only what the CAN controller's filter lets in; ours are added to it while asked for |
 | Messages at a time | 32 | 9, one for each free place in the filter |
 | Main loop | every turn, counts 0.1 s itself | the vendor's 0.1 s call |

@@ -1,29 +1,29 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 Thomas Hack
  *
- * Car data for the P2000 in a Porsche PCM 3.0 with PDK: an extension for the vendor's MCU application v3.3 (build 3).
+ * Car data for the P2000 in a Porsche PCM 3.0 with PDK: an extension for the vendor's MCU application v3.3 (build 4).
  * It passes on the messages of the car's bus that Linux asks for, as they are, over the serial link there already is.
  * LISTEN ONLY: it never sends on the car's bus and never touches the CAN controller's mode; the only CAN registers
  * written are those of the receive filter, by the vendor's own routine, in places the vendor leaves free.
  * Until Linux asks, and again when the time it asked for is over, the filter is the vendor's.
  *
- * Since build 2 the diamond on the steering wheel (0x512, first byte 01) is "next track", key code 09, as v3.3 reports the
- * PCM's own button: only while our picture is shown. v3.3 itself would switch between our picture and the PCM's; it does
- * not get to see the diamond any more once Linux has reported itself (13/59), before that nothing changes.
- * Since build 3 also, under the same conditions: the wheel's Back (first byte 04) is Back, key code 06, and the wheel's right
- * knob (third byte) is the PCM's own knob: up 03, down 04, pressed 05. v3.3 still sees Back and ends a camera view with it.
+ * Buttons of the steering wheel, 0x512. The PCM hears them by itself, nothing here can prevent that. But v3.3 hears them
+ * too, and the programmable one (first byte 01, marked with a diamond) makes it switch the screen between the PCM and this
+ * box. If Linux names a button (16/C2, 16/C3), v3.3 does not get to see it. What it does is then up to Linux, which gets
+ * the press in 16/42 like any other message. When Linux stops asking, all is as in v3.3 again within 10 s.
+ * Always, once Linux has reported itself (13/59) and while the screen shows this box: the wheel's Back (first byte 04) is
+ * the PCM's Back, key code 06, and the wheel's right knob (third byte) is the PCM's own knob: up 03, down 04, pressed 05.
+ * v3.3 still sees Back and ends a camera view with it.
  *
- * The idea and the format (2) of 16/41, 16/42, 16/C0 and 16/C1 are from Yoni Gozman's hook.c for the BMW CIC;
- * docs/PROTOCOL.md has the format. 16/4E is only here, for recordings. Builds 1 and 2 also had 16/4F, a list of the ids
- * heard; it made room for the knob.
+ * The messages and their format (2) are from Yoni Gozman's hook.c for the BMW CIC; docs/PROTOCOL.md has them.
  *
  * Linux -> MCU  16/C1  format, entries in all, first entry here, then for each: key (4), interval (1), mask (1), value (1)
- *                      key: an 11 bit id, or FFFFFFFF, which is taken but gives nothing any more;
- *                      interval in 0.1 s, 0: every change too, in 16/4E
+ *                      key: an 11 bit id; interval in 0.1 s
  * Linux -> MCU  16/C0  format, for how many seconds (0 stops it)
+ * Linux -> MCU  16/C2  format, rules in all, first rule here, then for each: key (4), 80, mask (1), 0: buttons in 0x512's first byte
+ * Linux -> MCU  16/C3  format, for how many seconds, 10 at most (0 stops it)
  * MCU -> Linux  16/41  what this application can do, once after each 13/59
- * MCU -> Linux  16/42  format, then for each: key (4), age in s (1), length (1), bytes
- * MCU -> Linux  16/4E  format, changes lost since the start (1), then for each change: id (2), length (1), bytes */
+ * MCU -> Linux  16/42  format, then for each: key (4), age in s (1), length (1), bytes */
 #include <stdint.h>
 typedef struct { uint32_t id, ext; uint8_t ide, rtr, dlc, d[8], fmi; } frame_t;            /* as the vendor's interrupt has it */
 typedef struct { uint16_t idhigh, idlow, maskhigh, masklow, fifo; uint8_t bank, mode, scale, on; } filter_t;
@@ -39,22 +39,24 @@ void stock_filter(filter_t*);                          /* @0800ae06 */
 #define TX_BUSY (*(volatile uint8_t*)(0x200026c4+0xfc))
 #define STATUS  ((volatile uint8_t*)0x20000010)
 #define READY   STATUS[0]
-#define OURS    STATUS[2]                               /* our picture is shown */
+#define OURS    STATUS[2]                               /* the screen shows this box, not the PCM */
 #define WHEEL   (*(volatile uint8_t*)0x200024fc)       /* 0x512's first byte, as v3.3 had it last */
 #define VARIANT (*(volatile uint8_t*)0x200024f5)       /* 2: PCM 3.0 with PDK, the only one with these banks free */
 #define BANKS_ON (*(volatile uint32_t*)0x4000661c)     /* only read here */
 #define LOCK    __asm__ volatile("cpsid i":::"memory")
 #define UNLOCK  __asm__ volatile("cpsie i":::"memory")
-#define ALL 0xffffffffu
-enum { FORMAT=2, MINOR=0, BUILD=3, SLOTS=9, DIAMOND=0x81, BANK=5, CHANGES=16,
+enum { FORMAT=2, MINOR=1, BUILD=4, SLOTS=9, RULES=8, HOLD=0x80, LONGEST=10, BANK=5, WHEEL_ID=0x512,
+  SWITCH=1, WHEEL_BACK=4,                              /* in 0x512's first byte: v3.3 switches the screen; Back */
   PAYLOAD=57,                                          /* the vendor's send buffer has 64 bytes, 7 are the frame's own */
   AGAIN=50 };                                          /* what does not come any more is told again this often, in 0.1 s */
-enum { LEFT=0x06, RIGHT=0x07, PUSH=0x0c, BACK=0x0d, NEXT=0x10 };   /* go out as 03, 04, 05, 06, 09 */
+enum { LEFT=0x06, RIGHT=0x07, PUSH=0x0c, BACK=0x0d };              /* go out as 03, 04, 05, 06 */
 /* The first seven bytes are as they come in 16/C1, so the key is the other way round than a number here. */
 typedef struct { uint32_t key; uint8_t every, mask, value, len, seen, fresh, d[8]; uint32_t age, since; } slot_t;   /* in 0.1 s: since it was heard, since it was told */
-typedef struct { uint16_t id; uint8_t len, d[8]; } change_t;
-typedef struct { uint16_t left; uint8_t n, dirty, hello, turn, phase, lost; volatile uint8_t in, out;
-  uint8_t m[3+PAYLOAD]; slot_t slot[SLOTS]; change_t change[CHANGES]; uint8_t knob; } state_t;
+/* hide: for how long, in 0.1 s, buttons are kept from v3.3. hold: which; next: those of a list that is not whole yet.
+ * was: 0x512's first byte as the car had it last. Of it, held: the presses v3.3 does not see; theirs: those that began while
+ * the screen showed the PCM. Both go by the start of a press, so that one is never cut in two. */
+typedef struct { uint16_t left; uint8_t n, dirty, hello, turn, hide, hold, next, was, held, theirs, knob;
+  uint8_t m[3+PAYLOAD]; slot_t slot[SLOTS]; } state_t;
 #define S (*(state_t*)0x20004000)                      /* above the vendor's stack, whose top is 0x20003e88 */
 _Static_assert(sizeof(state_t)<=0x800,"the tests fill only so much of it with rubbish");
 _Static_assert(sizeof(frame_t)==20&&sizeof(filter_t)==14,"the vendor's layout");
@@ -71,24 +73,24 @@ static inline void hear(frame_t *f){
   uint32_t key=__builtin_bswap32(id);
   for(slot_t *s=S.slot,*e=s+S.n;s<e;s++){
     if(s->key!=key || (s->mask && (!n || (f->d[0]&s->mask)!=s->value))) continue;
-    int other=!s->seen||s->len!=n;
-    for(unsigned i=0;i<n;i++) other|=s->d[i]^f->d[i];
     copy(s->d,f->d,8);
-    s->len=n; s->age=0; s->seen=s->fresh=1;
-    if(other&&!s->every){
-      if((uint8_t)(S.in-S.out)>=CHANGES){ if(S.lost<255) S.lost++; continue; }
-      change_t *c=&S.change[S.in%CHANGES]; c->id=id; c->len=n; copy(c->d,f->d,8);
-      S.in++; } } }
+    s->len=n; s->age=0; s->seen=s->fresh=1; } }
 __attribute__((used,section(".h.rx"))) void hook_rx(frame_t *f){
-  hear(f);
-  if(f->id==0x512&&READY==1){
-    if(f->d[0]==1) f->d[0]=DIAMOND;                    /* v3.3 gets a value it ignores, and remembers it: so only once each */
+  if(f->id!=WHEEL_ID||!f->dlc){ hear(f); stock_rx(f); return; }
+  unsigned v=f->d[0], begun=v&~S.was, ready=READY==1, ours=OURS; S.was=v;
+  if(!ours) S.theirs|=begun;
+  /* The switch of the screen is kept from v3.3 also while the PCM is shown: there the button is the PCM's alone. */
+  if(S.hide&&ready) S.held|=begun&S.hold&(ours?0xff:SWITCH);
+  S.theirs&=v; S.held&=v;
+  f->d[0]=S.hide?v&~S.theirs:v; hear(f);               /* a press meant for the PCM is not one for Linux */
+  f->d[0]=v&~S.held;
+  if(ready){
     unsigned b=f->d[0], k=f->dlc>2?f->d[2]:0, was=S.knob, key=0, n=1; S.knob=k;
-    if(b!=WHEEL) key=b==DIAMOND?NEXT:b==4?BACK:0;
+    if(b!=WHEEL&&b==WHEEL_BACK) key=BACK;
     if(!key&&k!=was){
       if(k==1) key=PUSH;
       else if(k>>2){ key=k&2?RIGHT:LEFT; n=k>>3?2:1; } }   /* more than one step in a message: 0e was seen on the other knob */
-    if(key&&OURS) while(n--) stock_key(key); }
+    if(key&&ours) while(n--) stock_key(key); }
   stock_rx(f); }
 
 /* The vendor's set-up uses banks 0 to 4 and clears all when it runs again; ours are 5 to 13, one for each entry. */
@@ -97,31 +99,21 @@ static void filters(void){
   unsigned n=S.left?S.n:0;
   if(!S.dirty && (BANKS_ON>>BANK&((1u<<SLOTS)-1))==(1u<<n)-1) return;
   S.dirty=0;
-  for(unsigned i=0;i<SLOTS;i++){                       /* exactly this id, no 29 bit id, no request; or everything */
-    uint32_t key=S.slot[i].key, mask=key==ALL?0:~0u;
-    filter_t f={ __builtin_bswap32(key)<<5&mask, 0, mask, mask<<1, 0, BANK+i, 0, 1, i<n };
+  for(unsigned i=0;i<SLOTS;i++){                       /* exactly this id, no 29 bit id, no request */
+    filter_t f={ __builtin_bswap32(S.slot[i].key)<<5, 0, 0xffff, 0xfffe, 0, BANK+i, 0, 1, i<n };
     stock_filter(&f); } }
-
-static uint8_t *two(uint8_t *p,unsigned v){ *p++=v>>8; *p++=v; return p; }
 
 /* every 100 ms in the main loop; at most one message to Linux each time */
 __attribute__((used,section(".h.main"))) void hook_main(void){
   stock_100ms();
-  LOCK; if(S.left) S.left--;
+  LOCK; if(S.left) S.left--; if(S.hide) S.hide--;
   for(slot_t *s=S.slot;s<S.slot+SLOTS;s++){ s->age++; s->since++; } UNLOCK;
   filters();
   if(READY!=1||TX_BUSY) return;                        /* never wait for the serial line */
-  uint8_t *m=S.m, *p=m+4; int cmd;
-  if(S.hello){ static const uint8_t h[]={0x16,0x41,21,FORMAT,MINOR,BUILD>>8,BUILD&255,SLOTS,1,0x80,0,'p','o','r','s','c','h','e','-','p','c','m','3','0'};
+  uint8_t *m=S.m, *p=m+4;
+  if(S.hello){ static const uint8_t h[]={0x16,0x41,21,FORMAT,MINOR,BUILD>>8,BUILD&255,SLOTS,1,0,1,'p','o','r','s','c','h','e','-','p','c','m','3','0'};
     S.hello=0; stock_send(h); return; }
-  if(++S.phase&1 && S.in!=S.out){                      /* every other time, so that the rest gets its turn */
-    cmd=0x4e; *p++=S.lost;
-    while(S.in!=S.out && p+11<=m+3+PAYLOAD){
-      change_t *c=&S.change[S.out%CHANGES]; p=two(p,c->id); *p++=c->len; p=copy(p,c->d,c->len);
-      S.out++; }
-    goto send; }
   if(!S.left) return;
-  cmd=0x42;
   unsigned k=S.turn;                                   /* where the last message was full, the next one goes on */
   for(int i=0;i<SLOTS;i++,k++){ k%=SLOTS; slot_t *s=&S.slot[k];
     if(k>=S.n || !s->seen || s->since<(s->fresh?s->every:AGAIN)) continue;
@@ -129,13 +121,13 @@ __attribute__((used,section(".h.main"))) void hook_main(void){
     LOCK; p=copy(p,(uint8_t*)s,4); unsigned age=s->age/10; *p++=age>255?255:age; *p++=s->len; p=copy(p,s->d,s->len); s->fresh=0; s->since=0; UNLOCK; }
   S.turn=k;
   if(p==m+4) return;
-send: m[0]=0x16; m[1]=cmd; m[2]=p-m-3; m[3]=FORMAT; stock_send(m); }
+  m[0]=0x16; m[1]=0x42; m[2]=p-m-3; m[3]=FORMAT; stock_send(m); }
 
 static void list(uint8_t *b,unsigned n){               /* b: the payload, n: its length; what is not right drops the message */
   if(n<3 || (n-3)%7) return;
   unsigned all=b[1], first=b[2]; uint8_t *e=b+n;
   if(all>SLOTS || first+(n-3)/7>all) return;
-  for(uint8_t *q=b+3;q<e;q+=7){ uint32_t key=__builtin_bswap32(*(uint32_t*)q); if(key>0x7ff&&key!=ALL) return; }
+  for(uint8_t *q=b+3;q<e;q+=7) if(__builtin_bswap32(*(uint32_t*)q)>0x7ff) return;
   LOCK;
   uint8_t *q=b+3;
   for(slot_t *s=S.slot+first;q<e;s++){ uint8_t *to=(uint8_t*)s; int other=0; s->every=q[4];   /* another interval is not another message */
@@ -143,12 +135,27 @@ static void list(uint8_t *b,unsigned n){               /* b: the payload, n: its
     if(other){ s->seen=s->fresh=0; s->since=255; S.dirty=1; } }
   S.n=all; UNLOCK; }
 
+/* Buttons to keep from v3.3: only in 0x512's first byte, and not Back, which ends a camera view. As in list(), one that is
+ * not right drops the message; and the old ones count until the last part of a list is here. */
+static void rules(uint8_t *b,unsigned n){
+  if(n<3 || (n-3)%7) return;
+  unsigned all=b[1], first=b[2], end=first+(n-3)/7, bits=first?S.next:0;
+  if(all>RULES || end>all) return;
+  for(uint8_t *q=b+3;q<b+n;q+=7){
+    if(__builtin_bswap32(*(uint32_t*)q)!=WHEEL_ID || q[4]!=HOLD || !q[5] || q[5]&WHEEL_BACK || q[6]) return;
+    bits|=q[5]; }
+  S.next=bits; if(end==all) S.hold=bits; }
+
 __attribute__((used,section(".h.cmd"))) void hook_cmd(uint8_t *b,int n){
   if(n>=7 && n==b[4]+7 && b[n-1]==0xaf && (uint8_t)stock_xor(b,n-2)==b[n-2]){
-    if(b[2]==0x16 && (b[3]==0xc0||b[3]==0xc1)){        /* ours, understood or not */
+    unsigned cmd=b[3]-0xc0;
+    if(b[2]==0x16 && cmd<=3){                          /* ours, understood or not */
       if(b[4]<2||b[5]!=FORMAT) return;
-      if(b[3]==0xc1) list(b+5,b[4]);
-      else if(b[4]==2) S.left=b[6]*10;
+      if(cmd==1) list(b+5,b[4]);
+      else if(cmd==2) rules(b+5,b[4]);
+      else if(b[4]==2){
+        if(!cmd) S.left=b[6]*10;
+        else if(b[6]<=LONGEST) S.hide=b[6]*10; }
       return; }
     if(b[2]==0x13 && b[3]==0x59) S.hello=1; }
   stock_cmd(b,n); }
