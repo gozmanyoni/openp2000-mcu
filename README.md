@@ -58,7 +58,7 @@ to get more out of it.
 | Directory | For | State |
 | --- | --- | --- |
 | `platforms/bmw-cic/v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 07 ran on one car |
-| none yet | Porsche PCM 3.x | not started, see [below](#another-platform) |
+| `platforms/porsche-pcm30/v3.3` | Porsche PCM 3.0 with PDK, vendor package `LP2050_PCM3x_App_v3.3.bin` | build 3 ran in an emulator only; builds 1 and 2 ran on one car. See [its page](docs/platforms/porsche-pcm30.md) |
 
 The message format is in [PROTOCOL.md](docs/PROTOCOL.md) and is the same for every
 platform. If it ever changes, the UI says that the MCU needs an update.
@@ -70,6 +70,8 @@ platform. If it ever changes, the UI says that the MCU needs an update.
 - **Build 06 has run on one car**, on one day. Six units answered. Engine, gearbox and stability control
   did not, and are not expected to from this bus.
 - If you do not want an MCU that can send, use build 05: commit `3b74906`.
+
+**Steps 1 to 4 are for the BMW CIC.** For the Porsche read [its page](docs/platforms/porsche-pcm30.md) first.
 
 ## 1. Patch
 
@@ -197,12 +199,9 @@ the name the MCU gives itself in `16/41`, the version that of the vendor's packa
 `python3 tools/test_image.py PLATFORM --without-vendor-code` runs the code during
 development.
 
-For the Porsche PCM 3.x this still needs: the places in its MCU firmware where
-bus messages arrive and commands are handled, a listen-only recording of a car's
-bus to learn which messages there are, and somebody with such a unit who accepts
-the risk. The message format stays as it is. The screen's side needs a decoder for
-that car ([PROTOCOL.md](docs/PROTOCOL.md#the-linux-side)) and a place for the gauges on
-the smaller panel.
+A platform's code is its own: nothing is shared in C. What all of them keep to, and what a new one
+needs, is in [docs/PLATFORMS.md](docs/PLATFORMS.md). The screen's side needs a decoder for that car
+([PROTOCOL.md](docs/PROTOCOL.md#the-linux-side)).
 
 ## What else is here
 
@@ -210,6 +209,8 @@ the smaller panel.
 | --- | --- |
 | [CHANGELOG.md](CHANGELOG.md) | the versions: what each can do, and its risks |
 | [PROTOCOL.md](docs/PROTOCOL.md) | the messages between the MCU and Linux |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | what the platforms have in common, how they differ, and how to add one |
+| [docs/platforms/porsche-pcm30.md](docs/platforms/porsche-pcm30.md) | the Porsche PCM 3.0: what its MCU does, risks, state |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | what is known of the MCU, its link to Linux, CAN and MOST |
 | `tools/analysis/` | tools that inspect update files and exports for Ghidra; they work on files you supply |
 | `tests/` | `python3 -m unittest discover -s tests`, without any vendor file |

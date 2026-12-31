@@ -231,7 +231,8 @@ which is not a dump of the installed flash. Per-unit `carsetting.ini` values wer
 ## Touch and panel profile (PCM 3.x, static analysis, 2026-12-21)
 
 From the vendor's PCM 3.x MCU package v3.3 and its Porsche/XF system package
-of 2025-11-21. Offline only: neither frame has been captured on a unit.
+of 2025-11-21. Later seen on one unit, a PCM 3.0 with PDK (2026-12-23 and 30, Thomas Hack): touch with the
+states 1, 2 and 3 as described, the knob, Back, previous, next and voice, and the 400x240 profile.
 
 **Touch, 13/20.** Five bytes: state, X and Y as big-endian 16-bit values. For
 states below 3 the MCU sends coordinates; from 3 (released) on it sends zeros.
@@ -256,7 +257,8 @@ fits. Press and release are sent together.
 | Buttons 01 and 02 | `08` and `09` (previous, next) |
 | Steering wheel, CAN 0x512 byte 0 = 02 | `17` (voice) |
 | Buttons 09 and 0a | `0b`, and the PCM's own picture |
-| Buttons 0b, 0c, 11 to 14, 19, 1b, 1c; CAN 0x512 byte 0 = 01 | none, and the PCM's own picture |
+| Buttons 0b, 0c, 11 to 14, 19, 1b, 1c | none, and the PCM's own picture |
+| Steering wheel, CAN 0x512 byte 0 = 01 (the diamond) | none; switches between the unit's picture and the PCM's, once the unit's was chosen with button 13 (seen on the unit) |
 | Button 13 while the PCM's picture shows | `0a`, and the unit's picture |
 
 There is no code for tilting or Home. `k612/tools/p2000-mcu-sim.py` plays this
@@ -273,7 +275,7 @@ PCM firmware chooses between two, by input pins read at start:
 
 The kernel in this package is byte-identical to the 2022-11-21 one the stick
 tool knows. The device tree (`k612/ark1668-p2000-spike.dts`) has the 400x240
-values; not yet seen on a unit.
+values and runs on that unit.
 
 ## Decoded CAN and MOST implementation
 

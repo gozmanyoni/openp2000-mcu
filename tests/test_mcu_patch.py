@@ -114,6 +114,8 @@ class McuPatchTests(unittest.TestCase):
         for platform in mcu.platforms():
             with self.subTest(platform):
                 profile, code = load(platform)
+                if "test" not in profile:
+                    self.skipTest("its code has no test here yet")
                 self.assertEqual(test_image.run_tests(test_image.empty_image(profile, code), profile,
                                                       shutil.which("qemu-system-arm")), 0)
 

@@ -1,0 +1,56 @@
+{
+  "platform": "Porsche PCM 3.0 with PDK, vendor application v3.3",
+  "state": "build 3 has run in an emulator only, not on a unit; builds 1 and 2 before it ran on one car (997.2 with PDK, 2026-12-30)",
+  "package": {
+    "file": "LP2050_PCM3x_App_v3.3.bin",
+    "header": "2050_PCM3x_v3.3\u0000",
+    "size": 72436,
+    "sha256": "4805a615b994f3fcc57e75cdb89771e97c0b09b366d042154741e9842af7ee26"
+  },
+  "patched_sha256": null,
+  "base": "0x08004000",
+  "flash_page": 2048,
+  "flash_end": "0x08020000",
+  "pages_more": 0,
+  "code_at": "0x08015ae4",
+  "source": "hook.c",
+  "source_sha256": "bf01e5828cd9cdecfebdacc38cfc26168257e3621b7e2683d5de927f0f7758f8",
+  "code": "hook.hex",
+  "code_sha256": "198bf79a6a561e2f792436730d53d53bc66251cb72cf693a460d177e46b62089",
+  "version": {
+    "at": "0x08014f87",
+    "stock": "PCM3.x_20241024",
+    "patched": "PCM3.x_20990103",
+    "untested": "PCM3.x_20990000"
+  },
+  "calls": [
+    {
+      "what": "init",
+      "at": "0x0800a8a6",
+      "stock": "0x0800a888",
+      "hook": "0x08015ae4",
+      "symbol": "hook_init"
+    },
+    {
+      "what": "CAN message from the car",
+      "at": "0x08005248",
+      "stock": "0x0800a0f8",
+      "hook": "0x08015b00",
+      "symbol": "hook_rx"
+    },
+    {
+      "what": "every 100 ms",
+      "at": "0x0800a930",
+      "stock": "0x0800feac",
+      "hook": "0x08015c90",
+      "symbol": "hook_main"
+    },
+    {
+      "what": "serial command",
+      "at": "0x080065a2",
+      "stock": "0x080061c0",
+      "hook": "0x08015e90",
+      "symbol": "hook_cmd"
+    }
+  ]
+}

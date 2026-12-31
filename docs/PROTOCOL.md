@@ -50,8 +50,8 @@ the list goes out two entries at a time.
 | MCU to Linux | `16/44` fault codes | unit, job, result, then up to 6 parts of 8 bytes |
 
 **`16/41`** comes once after each `13/59` (Linux is ready). Slots is how many
-messages the MCU can pass on (CIC: 32). Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. The platform is the maker, `-` and the
-head unit, in small letters: `bmw-cic`. The app picks its decoder by the maker.
+messages the MCU can pass on (CIC: 32, PCM 3.0: 9). Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. Bit 15: it can send [`16/4E`](#every-change-164e-flag-bit-15). The platform is the maker, `-` and the
+head unit, in small letters: `bmw-cic`, `porsche-pcm30`. The app picks its decoder by the maker.
 
 **A key** names a message: 4 bytes, bits 0-28 the CAN id, bits 29-30 the bus,
 bit 31 set for a 29 bit id. Bus 0 is the car's, bus 1 the head unit's side.
@@ -159,6 +159,26 @@ byte 4 is `C0` for a button, byte 5 says which.
 - Only for a controller on the car's bus (bus 0).
 
 Which bit is Radio, CD, Tel or Option was not checked in a car.
+
+## Every change: `16/4E` (flag bit 15)
+
+Only the Porsche PCM 3.0's MCU has it. It is for recordings, such as finding out what a button sends:
+`16/42` tells the latest state and can miss a tap shorter than 0.1 s. OpenP2000 itself does not use it.
+
+An entry of `16/C1` with the interval 0 asks for it. Beside `16/42` the MCU then sends **`16/4E`**: the
+format, how many changes were lost since the start (1 byte, stays at 255), then for each change its id
+(2 bytes), length (1) and bytes. The MCU keeps up to 16 changes until they are sent.
+
+## What differs between platforms
+
+| | `bmw-cic` | `porsche-pcm30` |
+| --- | --- | --- |
+| Messages | 32, both buses, 11 and 29 bit ids | 9, the car's bus only, 11 bit ids only |
+| Buttons | `16/C2`, `16/C3`, `16/43`: the app says which | none of these; fixed in the MCU, they come as the usual `13/21` |
+| Fault codes | `16/C4`, `16/44` | none, it never sends on the car's bus |
+| Every change | none | `16/4E` |
+
+[PLATFORMS.md](PLATFORMS.md) says why. The app goes by `16/41`, not by the name of the car.
 
 ## Versions
 
