@@ -74,7 +74,12 @@ Four calls and the version text; our code lies behind it, in its last flash page
 python3 tools/patch.py porsche-pcm30/v3.3 LP2050_PCM3x_App_v3.3.bin --untested --output own
 ```
 
-`tools/test_image.py` compares the files, but **has no test of this platform's code yet** and says so. The tests of build 4
+```sh
+python3 tools/test_image.py porsche-pcm30/v3.3 LP2050_PCM3x_App_v3.3.bin own/LP2050_PCM3x_App_v3.3.bin --untested
+```
+
+`tools/test_image.py` compares the files and runs our code by itself in QEMU, without the vendor's
+([`test_porsche_pcm30.py`](../../tools/test_porsche_pcm30.py)). That is no test on a unit. Thomas Hack's own tests of build 4
 run it in another emulator, around the vendor's application. They need that application unpacked in full and are not
 in this repository.
 

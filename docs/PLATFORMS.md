@@ -53,6 +53,7 @@ So a fix in one `hook.c` has to be looked at for the others by hand.
 - A listen-only recording of the car's bus, for the app's decoder.
 - `profile.json`, `hook.c`, `hook.hex` (`tools/build.sh`), and a page in `docs/platforms/`.
 - Tests of its code. `tools/test_image.py` runs those of a platform with a `test` part in its
-  profile; without one it only compares the files and does not pass.
+  profile; without one it only compares the files and does not pass. A platform's own tests are a file in
+  `tools/`, named by `tests` in that part (`test_porsche_pcm30.py`).
 - Somebody with such a unit who accepts the risk. Until it has run there, `patched_sha256` is `null`
   and `tools/patch.py` makes the package only with `--untested`.
