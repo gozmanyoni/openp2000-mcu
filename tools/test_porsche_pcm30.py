@@ -104,26 +104,26 @@ test_silent_until_asked = test_image.test_silent_until_asked
 
 
 def test_passes_on_what_was_asked_for(m: Mcu) -> None:
-    ids = [0x100 + i for i in range(9)]
-    m.command(GROUP, 0xC1, asked(*((i, 1) for i in ids[:7]), total=9))
-    m.command(GROUP, 0xC1, asked(*((i, 1) for i in ids[7:]), first=7))
+    ids = [0x120 + i for i in range(32)]
+    for first in range(0, 32, 7):
+        m.command(GROUP, 0xC1, asked(*((i, 1) for i in ids[first:first + 7]), first=first, total=32))
     m.command(GROUP, 0xC0, on())
     for i in ids:
         m.can(i, bytes([i & 255] * 8))
-    m.can(0x100, b"\xee" * 8, extended=True)
-    m.can(0x100, b"\xee" * 8, remote=True)
+    m.can(0x120, b"\xee" * 8, extended=True)
+    m.can(0x120, b"\xee" * 8, remote=True)
     m.can(0x111, b"\xee" * 8)
-    expect("all nine, each once", sorted(passed_on(m.tick(6))), [(i, 0, bytes([i & 255] * 8)) for i in ids])
-    m.can(0x100, b"\1")
+    expect("all 32, each once", sorted(passed_on(m.tick(10))), [(i, 0, bytes([i & 255] * 8)) for i in ids])
+    m.can(0x120, b"\1")
     m.busy(True)
     expect("never waits for the serial line", m.tick(3), [])
     m.busy(False)
-    expect("and tells it then", passed_on(m.tick(1)), [(0x100, 0, b"\1")])
+    expect("and tells it then", passed_on(m.tick(1)), [(0x120, 0, b"\1")])
 
 
 def test_drops_a_list_that_is_not_right(m: Mcu) -> None:
     m.listen((0x111, 1))
-    for payload in (asked((0x222, 1), total=10), asked((0x800, 1)), asked((1 << 29 | 0x222, 1)), asked((1 << 31 | 0x222, 1)),
+    for payload in (asked((0x222, 1), total=33), asked((0x800, 1)), asked((1 << 29 | 0x222, 1)), asked((1 << 31 | 0x222, 1)),
                     asked((0x222, 1))[:-1], b"\1" + asked((0x222, 1))[1:], b"\2", b""):
         m.command(GROUP, 0xC1, payload)
     m.can(0x222, b"\2")
@@ -139,17 +139,17 @@ def test_filter_is_the_vendors_again(m: Mcu) -> None:
     m.filters.clear()
     m.command(GROUP, 0xC0, on(1))
     m.tick()
-    expect("one bank each, the vendor's as they were", m.banks(), VENDORS | 3 << 5)
-    expect("exactly these ids", m.filters[:2], [(i << 5, 0, 0xFFFF, 0xFFFE, 0, bank, 0, 1, 1) for bank, i in ((5, 0x111), (6, 0x222))])
+    expect("one bank, the vendor's as they were", m.banks(), VENDORS | 1 << 5)
+    expect("every 11 bit id, no 29 bit id and no request", m.filters, [(0, 0, 0, 6, 0, 5, 0, 1, 1)])
     m.filters.clear()
     m.tick(5)
     expect("set once", m.filters, [])
     m.board.write(BANKS, struct.pack("<I", VENDORS))
     m.tick()
-    expect("set again after the vendor cleared all", m.banks(), VENDORS | 3 << 5)
+    expect("set again after the vendor cleared all", m.banks(), VENDORS | 1 << 5)
     m.tick(10)
     expect("the vendor's when the time is over", m.banks(), VENDORS)
-    expect("never a bank of the vendor's", {f[5] for f in m.filters} <= set(range(5, 14)), True)
+    expect("never a bank of the vendor's", {f[5] for f in m.filters}, {5})
 
 
 def test_other_cars_keep_their_filter(m: Mcu) -> None:
@@ -258,20 +258,32 @@ def test_back_and_knob_are_keys(m: Mcu) -> None:
     expect("Linux is not ready", keys((BACK,), (0, UP)), [])
 
 
-def test_a_short_press_needs_a_mask(m: Mcu) -> None:
-    """Without one Linux gets the latest message, and that is the release. An entry for the button alone keeps the press."""
+def test_no_press_is_lost(m: Mcu) -> None:
+    """Each change of the first byte is told in order, one in each 16/42, however short a press is."""
+    def tap(n: int = 1) -> None:
+        for _ in range(n):
+            m.wheel(SWITCH, shown=0)
+            m.wheel(0)
     m.listen()
     m.hold(SWITCH)
-    m.wheel(SWITCH, shown=0)
-    m.wheel(0)
-    expect("without a mask", m.told(), [0])
-    m.listen((WHEEL, 1, SWITCH, SWITCH))
+    tap()
+    expect("one tap", m.told(), [SWITCH, 0])
     m.busy(True)
-    m.wheel(SWITCH, shown=0)
+    tap(2)
     m.tick(3)
-    m.wheel(0)
     m.busy(False)
-    expect("with one", m.told(), [SWITCH])
+    expect("two while the serial line is busy", m.told(5), [SWITCH, 0, SWITCH, 0])
+    tap(20)
+    m.wheel(SWITCH, shown=0)
+    expect("more than there is room for: the last state is right", m.told(20)[-1], SWITCH)
+    m.wheel(0)
+    m.tick(3)
+    m.command(GROUP, 0xC0, on(0))
+    tap()
+    m.tick()
+    m.command(GROUP, 0xC0, on())
+    m.wheel(0)
+    expect("nothing from the time when nobody asked", SWITCH in m.told(), False)
 
 
 def test_random_traffic(m: Mcu) -> None:
@@ -302,5 +314,5 @@ def test_random_traffic(m: Mcu) -> None:
             told += len(passed_on(m.tick(rnd.randrange(1, 4))))
     after = m.board.read(RAM + 0x20, size)
     expect("the vendor's RAM", after[:wheel] + after[wheel + 1:] == before[:wheel] + before[wheel + 1:], True)
-    expect("behind our state", m.board.read(m.at["state"] + 0x200, 0x600) == b"\xa5" * 0x600, True)
+    expect("behind our state", m.board.read(m.at["state"] + 0x400, 0x400) == b"\xa5" * 0x400, True)
     expect("messages were passed on", told > 50, True)

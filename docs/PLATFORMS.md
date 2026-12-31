@@ -39,8 +39,8 @@ So a fix in one `hook.c` has to be looked at for the others by hand.
 | Place in the car | between the car and the CIC, on two buses | beside the PCM, listens on one bus |
 | Buttons of the steering wheel | can be hidden from the CIC | the PCM hears them itself; they can only be hidden from the vendor's code in the MCU |
 | Who decides what a button does | the app (`16/C2`) | the app (`16/C2`); Back and the right knob work like the PCM's own |
-| Messages that reach our code | those of both buses | only what the CAN controller's filter lets in; ours are added to it while asked for |
-| Messages at a time | 32 | 9, one for each free place in the filter |
+| Messages that reach our code | those of both buses | only what the CAN controller's filter lets in; while Linux asks, that is every 11 bit id |
+| Messages at a time | 32 | 32 |
 | Main loop | every turn, counts 0.1 s itself | the vendor's 0.1 s call |
 | Sends on the car's bus | fault codes, when the driver asks | never |
 | Size of our code | one flash page more than the vendor's | within the vendor's last flash page |
