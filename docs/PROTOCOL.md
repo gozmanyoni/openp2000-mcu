@@ -167,7 +167,8 @@ Which bit is Radio, CD, Tel or Option was not checked in a car.
 - The PCM hears the wheel by itself. "Hold back" keeps a press from the vendor's code in the MCU, not from the PCM.
 - Only `512`, byte 0, always with "hold back" (`80`), at rest 0, and not bit 2 (Back). Any other rule drops the frame.
 - Bit 0, which makes the vendor's code switch the screen, is held back also while the screen shows the PCM.
-- `16/42` does not show a press that began while the screen showed the PCM: that one was for the PCM.
+- While `16/C3` is on, `16/42` does not show a press that began while the screen showed the PCM: that one was
+  for the PCM. Without `16/C3` it shows those too.
 - There is no `16/43`. The app takes the presses from `16/42`; one shorter than 0.1 s can be missed.
 
 ## What differs between platforms

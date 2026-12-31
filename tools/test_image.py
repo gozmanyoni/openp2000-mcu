@@ -20,7 +20,8 @@ code, timing on the real chip, the boot loader and flashing. The second form
 needs no vendor file: it runs our code alone, for development and CI.
 
 The tests of the code are for a platform with a "test" part in its profile.json.
-Without one only the files are compared, and the result is a failure.
+Without one only the files are compared, and the result is a failure. The tests here
+are the CIC's; "tests" in that part names the file with those of another platform.
 
 Needs Python 3.9 and QEMU (brew install qemu, apt install qemu-system-arm).
 """
@@ -28,6 +29,7 @@ Needs Python 3.9 and QEMU (brew install qemu, apt install qemu-system-arm).
 from __future__ import annotations
 
 import argparse
+import importlib
 import random
 import shutil
 import socket
@@ -144,7 +146,8 @@ class Mcu:
         self.sent: list[bytes] = []
         self.asked: list[tuple[int, bytes]] = []        # what went out on the car's bus
         self.mailbox = True
-        for at in {*self.stock, self.at["send"], self.at["xor"], self.at["can"], *(a + 4 for a in self.calls.values())}:
+        routines = {self.at[k] for k in ("send", "xor", "can", "key", "filter") if k in self.at}
+        for at in {*self.stock, *routines, *(a + 4 for a in self.calls.values())}:
             board.stop_at(at)
         # Above the stack top, far from the code's own state: what is handed to the code.
         self.box = RAM + 0x8000
@@ -188,7 +191,7 @@ class Mcu:
                 head = b.read(r[0], 3)
                 self.sent.append(head + b.read(r[0] + 3, head[2]))
                 b.set_register(0, 1)
-            elif pc == self.at["can"]:
+            elif pc == self.at.get("can"):
                 ident, ext, ide, rtr, size = struct.unpack("<IIBBB", b.read(r[1], 11))
                 if r[0] != 0x40006400 or what != "main loop" or (ext, ide, rtr, size) != (0, 0, 0, 8):
                     raise Failure(f"{what}: an odd message for the car")
@@ -200,7 +203,7 @@ class Mcu:
                 for v in b.read(r[0], r[1]):
                     x ^= v
                 b.set_register(0, x)
-            else:
+            elif not self.vendor(pc, r):
                 raise Failure(f"{what}: stopped at {pc:#x}, a crash")
             b.set_register(PC, r[LR] & ~1)
         r = b.registers()
@@ -211,6 +214,10 @@ class Mcu:
             raise Failure(f"{what}: the vendor's function was called {handed} times")
 
     is_ours = False
+
+    def vendor(self, pc: int, r: list[int]) -> bool:
+        """Another function of the vendor's that a platform's code calls; False: there is none here."""
+        return False
 
     def can(self, ident: int, data: bytes, cic: bool = False, extended: bool = False, remote: bool = False,
             shown: bytes | None = None) -> None:
@@ -827,11 +834,13 @@ def empty_image(profile: dict, code: bytes) -> bytes:
 
 def run_tests(image: bytes, profile: dict, qemu: str) -> int:
     failed = 0
-    for name, test in [(n, f) for n, f in globals().items() if n.startswith("test_")]:
+    sys.modules.setdefault("test_image", sys.modules[__name__])       # one module, also when run as a program
+    names = vars(importlib.import_module(profile["test"].get("tests", "test_image")))
+    for name, test in [(n, f) for n, f in names.items() if n.startswith("test_") and callable(f)]:
         started, result = time.time(), "PASS"
         board = Board(image, mcu.number(profile["base"]), qemu)
         try:
-            test(Mcu(board, profile))
+            test(names["Mcu"](board, profile))
         except (Failure, IndexError) as failure:      # IndexError: nothing was sent
             failed += 1
             result = f"FAIL {failure}\n    "

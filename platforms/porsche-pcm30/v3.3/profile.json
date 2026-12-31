@@ -52,5 +52,25 @@
       "hook": "0x08015d90",
       "symbol": "hook_cmd"
     }
-  ]
+  ],
+  "test": {
+    "tests": "test_porsche_pcm30",
+    "send": "0x08006108",
+    "xor": "0x080060e8",
+    "key": "0x0800535c",
+    "filter": "0x0800ae06",
+    "ready": "0x20000010",
+    "picture": "0x20000012",
+    "wheel": "0x200024fc",
+    "variant": "0x200024f5",
+    "tx_busy": "0x200027c0",
+    "state": "0x20004000",
+    "stack_top": "0x20003e88",
+    "platform": "porsche-pcm30",
+    "minor": 1,
+    "build": 4,
+    "slots": 9,
+    "buses": 1,
+    "flags": 1
+  }
 }
