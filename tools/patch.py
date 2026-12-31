@@ -3,18 +3,19 @@
 # Copyright (C) 2026 Yoni Gozman
 """Add OpenP2000's listen-only car data to the vendor's MCU application.
 
-    python3 patch.py --list
-    python3 patch.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin --output DIR
+    python3 tools/patch.py --list
+    python3 tools/patch.py bmw-cic/v3.8 LP2021_bmwCIC_App_v3.8.bin --output DIR
 
-You bring the vendor's own update package. This directory holds only our code
-(PLATFORM/hook.c and its built form hook.hex) and where it goes (profile.json).
+You bring the vendor's own update package. platforms/PLATFORM holds only our code
+(hook.c and its built form hook.hex) and where it goes (profile.json). PLATFORM is
+the head unit and the vendor's version, such as bmw-cic/v3.8.
 The patched package has the vendor's code in it: do not publish or share it.
 
 Nothing is written unless the package is byte for byte the one the profile was
 made for, every call to be redirected is the one expected, and the result is
 the one that was tested. The file keeps the package's own header and name.
 
-Changed hook.c? Build it (PLATFORM/build.sh --write) and add --untested. The
+Changed hook.c? Build it (tools/build.sh PLATFORM --write) and add --untested. The
 result then reports another version, and nobody has tried it: an MCU that does
 not start may not be recoverable. Read README.md first.
 """
@@ -29,6 +30,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+PLATFORMS = HERE.parent / "platforms"
 sys.path.insert(0, str(HERE))
 from package import HEADER_SIZE, repack  # noqa: E402
 
@@ -50,20 +52,20 @@ def number(text: str) -> int:
 
 
 def platforms() -> list[str]:
-    return sorted(p.parent.name for p in HERE.glob("*/profile.json"))
+    return sorted(p.parent.relative_to(PLATFORMS).as_posix() for p in PLATFORMS.glob("*/*/profile.json"))
 
 
 def load(platform: str, untested: bool = False) -> tuple[dict, bytes]:
     """The profile and our code. Untested: the code is another than the one that was tested."""
-    path = HERE / platform / "profile.json"
+    path = PLATFORMS / platform / "profile.json"
     if platform not in platforms():
         raise PatchError(f"no such platform: {platform} (there are: {', '.join(platforms())})")
     profile = json.loads(path.read_text())
     code = bytes.fromhex("".join((path.parent / profile["code"]).read_text().split()))
     if sha256(code) != profile["code_sha256"]:
-        raise PatchError(f"{profile['code']} is not the code the profile was made for; build.sh --write sets both")
+        raise PatchError(f"{profile['code']} is not the code the profile was made for; tools/build.sh {platform} --write sets both")
     if sha256((path.parent / profile["source"]).read_bytes()) != profile["source_sha256"]:
-        raise PatchError(f"{profile['source']} has changed since it was built: run build.sh --write")
+        raise PatchError(f"{profile['source']} has changed since it was built: run tools/build.sh {platform} --write")
     if untested:
         profile["version"]["patched"] = profile["version"]["untested"]
         profile["patched_sha256"] = None

@@ -3,7 +3,7 @@
 The P2000 has a second processor, the vehicle MCU, that is wired to the car's
 data bus. Its own firmware already receives messages such as engine speed and
 oil temperature but does not hand them to the screen. This project adds that
-to the vendor's firmware: `patch.py` takes **your copy** of the vendor's update
+to the vendor's firmware: `tools/patch.py` takes **your copy** of the vendor's update
 package and writes a patched one.
 
 > **Experimental, and entirely at your own risk.** This changes the firmware of a
@@ -57,10 +57,10 @@ to get more out of it.
 
 | Directory | For | State |
 | --- | --- | --- |
-| `cic-v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 07 ran on one car |
-| none yet | Porsche PCM 3.x | not started, see [below](#another-platform) |
+| `platforms/bmw-cic/v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 07 ran on one car |
+| `platforms/porsche-pcm30/v3.3` | Porsche PCM 3.0 with PDK, vendor package `LP2050_PCM3x_App_v3.3.bin` | build 4 has not run on a unit; builds 1 and 2 ran on one car. See [its page](docs/platforms/porsche-pcm30.md) |
 
-The message format is in [PROTOCOL.md](PROTOCOL.md) and is the same for every
+The message format is in [PROTOCOL.md](docs/PROTOCOL.md) and is the same for every
 platform. If it ever changes, the UI says that the MCU needs an update.
 
 ## From build 06 on: it sends on the car's bus
@@ -70,6 +70,8 @@ platform. If it ever changes, the UI says that the MCU needs an update.
 - **Build 06 has run on one car**, on one day. Six units answered. Engine, gearbox and stability control
   did not, and are not expected to from this bus.
 - If you do not want an MCU that can send, use build 05: commit `3b74906`.
+
+**Steps 1 to 4 are for the BMW CIC.** For the Porsche read [its page](docs/platforms/porsche-pcm30.md) first.
 
 ## 1. Patch
 
@@ -83,8 +85,8 @@ our code behind the end; it writes nothing unless the result is byte for byte th
 package that was tested.
 
 ```sh
-python3 patch.py --list
-python3 patch.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin --output patched
+python3 tools/patch.py --list
+python3 tools/patch.py bmw-cic/v3.8 LP2021_bmwCIC_App_v3.8.bin --output patched
 ```
 
 The result has the same name and header as the original, which is why it goes
@@ -95,7 +97,7 @@ to another directory. Keep the original.
 You also need QEMU: `brew install qemu`, or `sudo apt install qemu-system-arm`.
 
 ```sh
-python3 test_image.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin patched/LP2021_bmwCIC_App_v3.8.bin
+python3 tools/test_image.py bmw-cic/v3.8 LP2021_bmwCIC_App_v3.8.bin patched/LP2021_bmwCIC_App_v3.8.bin
 ```
 
 It takes a few seconds and has to end with `all passed`. Do not flash anything
@@ -166,13 +168,13 @@ pressures were shown. No diesel has been tried.
 ## Changing the code
 
 Most changes do not need the MCU: which messages are asked for, what they mean and
-how they look is the app's matter ([PROTOCOL.md](PROTOCOL.md)). If yours does:
+how they look is the app's matter ([PROTOCOL.md](docs/PROTOCOL.md)). If yours does:
 
 ```sh
-sh cic-v3.8/build.sh --write
-python3 test_image.py cic-v3.8 --without-vendor-code
-python3 patch.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin --untested --output own
-python3 test_image.py cic-v3.8 LP2021_bmwCIC_App_v3.8.bin own/LP2021_bmwCIC_App_v3.8.bin --untested
+sh tools/build.sh bmw-cic/v3.8 --write
+python3 tools/test_image.py bmw-cic/v3.8 --without-vendor-code
+python3 tools/patch.py bmw-cic/v3.8 LP2021_bmwCIC_App_v3.8.bin --untested --output own
+python3 tools/test_image.py bmw-cic/v3.8 LP2021_bmwCIC_App_v3.8.bin own/LP2021_bmwCIC_App_v3.8.bin --untested
 ```
 
 `build.sh` needs clang and ARM GNU binutils. `patch.py` refuses code that
@@ -185,32 +187,32 @@ knows how to recover. Do not pass such a file on.
 
 ## Another platform
 
-A platform is a directory with three files:
+A platform is a directory `platforms/HEAD-UNIT/VERSION` with three files. The head unit is
+the name the MCU gives itself in `16/41`, the version that of the vendor's package:
 
 - `profile.json`: the exact package (size, SHA-256), the calls to redirect, the
   place for our code and the result's SHA-256;
 - `hook.c`: our code, with that firmware's addresses;
-- `hook.hex`: the same, built (`build.sh`).
+- `hook.hex`: the same, built (`tools/build.sh PLATFORM`).
 
 `patch.py` and `test_image.py` take everything from there, and
-`python3 test_image.py PLATFORM --without-vendor-code` runs the code during
+`python3 tools/test_image.py PLATFORM --without-vendor-code` runs the code during
 development.
 
-For the Porsche PCM 3.x this still needs: the places in its MCU firmware where
-bus messages arrive and commands are handled, a listen-only recording of a car's
-bus to learn which messages there are, and somebody with such a unit who accepts
-the risk. The message format stays as it is. The screen's side needs a decoder for
-that car ([PROTOCOL.md](PROTOCOL.md#the-linux-side)) and a place for the gauges on
-the smaller panel.
+A platform's code is its own: nothing is shared in C. What all of them keep to, and what a new one
+needs, is in [docs/PLATFORMS.md](docs/PLATFORMS.md). The screen's side needs a decoder for that car
+([PROTOCOL.md](docs/PROTOCOL.md#the-linux-side)).
 
 ## What else is here
 
 | | |
 | --- | --- |
 | [CHANGELOG.md](CHANGELOG.md) | the versions: what each can do, and its risks |
-| [PROTOCOL.md](PROTOCOL.md) | the messages between the MCU and Linux |
+| [PROTOCOL.md](docs/PROTOCOL.md) | the messages between the MCU and Linux |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | what the platforms have in common, how they differ, and how to add one |
+| [docs/platforms/porsche-pcm30.md](docs/platforms/porsche-pcm30.md) | the Porsche PCM 3.0: what its MCU does, risks, state |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | what is known of the MCU, its link to Linux, CAN and MOST |
-| `scripts/` | tools that inspect update files and exports for Ghidra; they work on files you supply |
+| `tools/analysis/` | tools that inspect update files and exports for Ghidra; they work on files you supply |
 | `tests/` | `python3 -m unittest discover -s tests`, without any vendor file |
 | [NOTICES.md](NOTICES.md) | warranty, names, what not to send, sources |
 
