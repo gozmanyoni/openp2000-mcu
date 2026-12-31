@@ -7,7 +7,7 @@ value or a wrong scale needs an app update and no MCU flash.
 
 The format is the same for every platform. This is an experiment; the
 format has run in one car (2026-12-28), and so has holding back buttons (minor
-number 1, 2026-12-29), see [README.md](README.md). What minor number 3 adds has run in a
+number 1, 2026-12-29), see [README.md](../README.md). What minor number 3 adds has run in a
 simulator only.
 
 ## Rules of every version so far
@@ -18,7 +18,7 @@ simulator only.
 - Up to minor number 1 no frame here can make it send on the car's bus. From minor number 2 on
   (build 06, on one car since 2026-12-29) there are exactly two things it can send, and only when Linux asks
   for one: see [Asking the car something](#asking-the-car-something-from-minor-number-2-flag-bit-1)
-  and [CHANGELOG.md](CHANGELOG.md).
+  and [CHANGELOG.md](../CHANGELOG.md).
 - What the CIC gets is changed in one case only: a button that Linux asked to hold
   back, while our picture is on the screen, for 10 s at most after Linux last said so.
 - Positions and the chassis number are never written to a log.

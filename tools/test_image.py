@@ -3,8 +3,8 @@
 # Copyright (C) 2026 Yoni Gozman
 """Test a patched MCU package before it goes near a unit.
 
-    python3 test_image.py cic-v3.8 VENDOR_PACKAGE PATCHED_PACKAGE
-    python3 test_image.py cic-v3.8 --without-vendor-code
+    python3 tools/test_image.py bmw-cic/v3.8 VENDOR_PACKAGE PATCHED_PACKAGE
+    python3 tools/test_image.py bmw-cic/v3.8 --without-vendor-code
 
 Add --untested for a package that patch.py made with --untested.
 
@@ -12,7 +12,7 @@ Add --untested for a package that patch.py made with --untested.
    application, and our code is behind it.
 2. The code: QEMU (qemu-system-arm, a plain Cortex-M3 board) runs every patched
    call out of the patched package itself. Car messages and serial commands go
-   in; what comes out is compared with PROTOCOL.md. Wherever our code calls
+   in; what comes out is compared with docs/PROTOCOL.md. Wherever our code calls
    the vendor's, the test stops, checks what is handed over and returns.
 
 Not covered, because the vendor's application is not started: the vendor's own

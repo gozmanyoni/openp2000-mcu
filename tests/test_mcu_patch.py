@@ -11,14 +11,14 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
-sys.path[:0] = [str(ROOT)]
+sys.path[:0] = [str(ROOT / "tools")]
 import patch as mcu  # noqa: E402
 import test_image  # noqa: E402
 
 
 def load(platform: str):
     """As patch.py has it; a profile that nobody has run on a unit only as untested, with its own version text."""
-    profile = json.loads((ROOT / platform / "profile.json").read_text())
+    profile = json.loads((mcu.PLATFORMS / platform / "profile.json").read_text())
     if profile["patched_sha256"]:
         return mcu.load(platform)
     code = mcu.load(platform, untested=True)[1]
@@ -59,7 +59,7 @@ class McuPatchTests(unittest.TestCase):
                     test_image.check_files(package, bytes(damaged), profile, code)
 
     def test_another_package_or_result_is_refused(self):
-        profile, code, image, package = made_up("cic-v3.8")
+        profile, code, image, package = made_up("bmw-cic/v3.8")
         with self.assertRaisesRegex(mcu.PatchError, "not the package that was tested"):
             mcu.patch_package(package, profile, code)
         with self.assertRaisesRegex(mcu.PatchError, "made for"):
@@ -87,7 +87,7 @@ class McuPatchTests(unittest.TestCase):
     def test_a_build_for_the_simulator_is_never_taken_for_a_unit(self):
         """Without the hash of a tested package only as untested; and in no more flash pages than the profile says."""
         for platform in mcu.platforms():
-            raw = json.loads((ROOT / platform / "profile.json").read_text())
+            raw = json.loads((mcu.PLATFORMS / platform / "profile.json").read_text())
             with self.subTest(platform):
                 if not raw["patched_sha256"]:
                     with self.assertRaisesRegex(mcu.PatchError, "--untested"):

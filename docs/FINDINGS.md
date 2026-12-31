@@ -27,7 +27,7 @@ here shows that a modified MCU package is safe to flash.
 The example here is the official BMW CIC v3.8 package. It is not in the
 repository. A package is a 16-byte header with the platform and version, here
 `2021_bmwCIC_v3.8`, and then the application in a fixed packaging, which
-[`package.py`](../package.py) unpacks and packs again.
+[`package.py`](../tools/package.py) unpacks and packs again.
 
 The v3.8 application starts from its own reset vector in a simulated board
 (QEMU, 2026-12-27) and sends the version, status and announcement frames known
@@ -51,11 +51,11 @@ The metadata frame contains filename and decimal file size in 128 bytes.
 YMODEM frames carry block number/complement and CRC16; data uses 128- or
 1024-byte frames with final zero padding. A capture recovers the packaged
 update, rather than an installed flash image.
-[`mcu_firmware_extract.py`](../scripts/mcu_firmware_extract.py) validates frame
+[`mcu_firmware_extract.py`](../tools/analysis/mcu_firmware_extract.py) validates frame
 complements/CRC, removes retransmitted blocks and trims declared-size padding:
 
 ```sh
-python3 scripts/mcu_firmware_extract.py extract-ymodem tx_capture.bin \
+python3 tools/analysis/mcu_firmware_extract.py extract-ymodem tx_capture.bin \
   --output /tmp/recovered-mcu-update.bin
 ```
 
@@ -301,10 +301,10 @@ Linux control with MCU-managed MOST messaging. It does not show PCM traversing
 the MCU, or prove the complete SoC/DSP/INIC sample path.
 
 Useful exports can be regenerated with
-[`ExportMcuAnalysis.java`](../scripts/ghidra/ExportMcuAnalysis.java),
-[`ExportAllMcuDecomp.java`](../scripts/ghidra/ExportAllMcuDecomp.java),
-[`ExportMatchedDecomp.java`](../scripts/ghidra/ExportMatchedDecomp.java) and
-[`DumpMcuReset.java`](../scripts/ghidra/DumpMcuReset.java).
+[`ExportMcuAnalysis.java`](../tools/analysis/ghidra/ExportMcuAnalysis.java),
+[`ExportAllMcuDecomp.java`](../tools/analysis/ghidra/ExportAllMcuDecomp.java),
+[`ExportMatchedDecomp.java`](../tools/analysis/ghidra/ExportMatchedDecomp.java) and
+[`DumpMcuReset.java`](../tools/analysis/ghidra/DumpMcuReset.java).
 Function addresses refer to this decoded v3.8 import, not other releases.
 
 ## Car data (experiment, 2026-12-27; confirmed on one car)
@@ -313,7 +313,7 @@ A modified copy of the v3.8 application can report values it hears on the car
 bus. It has run on one car (below) and no release contains it. Our code, the
 tool that adds it to the vendor's package and the test are in
 [this repository](../README.md); the format is in
-[`PROTOCOL.md`](../PROTOCOL.md). Nothing is added to or changed on the
+[`PROTOCOL.md`](PROTOCOL.md). Nothing is added to or changed on the
 car's bus.
 
 Build 07 (`bmwCIC_OP3807`) can also hold back the controller's buttons (rules for `267`). It is one flash page

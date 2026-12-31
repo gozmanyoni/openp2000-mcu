@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 
-MODULE_PATH = Path(__file__).parents[1] / "scripts" / "mcu_firmware_extract.py"
+MODULE_PATH = Path(__file__).parents[1] / "tools" / "analysis" / "mcu_firmware_extract.py"
 SPEC = importlib.util.spec_from_file_location("mcu_firmware_extract", MODULE_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
