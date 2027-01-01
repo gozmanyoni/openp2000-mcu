@@ -3,7 +3,7 @@
 `platforms/porsche-pcm30/v3.3`, for the vendor's `LP2050_PCM3x_App_v3.3.bin` (`PCM3.x_20241024`; a unit shows
 `PCM3.0PDK241024B`). By Thomas Hack.
 
-**State:** build 4 has not run on a unit. Builds 1 and 2 ran on one car, a 997.2 with
+**State:** build 5 has not run on a unit, build 4 was never flashed. Builds 1 and 2 ran on one car, a 997.2 with
 PDK, on 2026-12-30: the unit's boot loader took a changed and longer file from the microSD card. Going back to
 the vendor's firmware has not been tried. Read [NOTICES.md](../../NOTICES.md) and the risks in
 [CHANGELOG.md](../../CHANGELOG.md).
@@ -14,10 +14,12 @@ not flash it on those.**
 
 ## What it does
 
-- **Messages:** up to nine of the car's messages, as [PROTOCOL.md](../PROTOCOL.md) says. The vendor's
-  application lets in five (`111`, `211`, `304`, `370`, `512`). Those asked for use the filter's free places, 5 to 13,
-  one each, and give them back when the time is over.
-- **Buttons of the steering wheel:** OpenP2000 decides what they do, in Settings > Car > Wheel buttons, as on the BMW.
+- **Messages:** up to 32 of the car's messages, as [PROTOCOL.md](../PROTOCOL.md) says. The vendor's
+  application lets in five (`111`, `211`, `304`, `370`, `512`). While Linux asks, one free place of the filter lets in
+  every message with an 11 bit id, and our code picks those asked for. The vendor's code ignores the others. Build 1 ran
+  that way on the car while its buttons were recorded.
+- **Buttons of the steering wheel:** OpenP2000 decides what they do. The programmable button is set in Settings > Car >
+  Wheel buttons, as on the BMW. The two phone buttons are not: they are for calls and the phone's assistant.
 - **Back and the right knob of the steering wheel** work like Back and the knob of the PCM.
 
 ## The buttons of the steering wheel
@@ -35,11 +37,11 @@ For those:
 
 | The screen shows | Programmable button | Accept call, end call |
 | --- | --- | --- |
-| the Mr12Volt box | does what is set in OpenP2000; the screen does not switch | do what is set in OpenP2000 |
+| the Mr12Volt box | does what is set in OpenP2000; the screen does not switch | accept: answers a call, else starts the assistant. End: ends or rejects a call, else the assistant |
 | the PCM | only the PCM acts; the screen does not switch | as with the vendor's application |
 
-A button without an action in OpenP2000 works as with the vendor's application, and so do all of them within 10 s
-after OpenP2000 stops.
+A programmable button without an action in OpenP2000 works as with the vendor's application, and so do all of them within 10 s
+after OpenP2000 stops. No press is lost, however short it is: every change is told to OpenP2000 in order.
 
 **The PCM always hears the button as well** and does what is set there. On the CIC the MCU sits between the car and the
 radio and can hide a press; here it only listens. So choose a function in the PCM that does no harm.
@@ -55,7 +57,8 @@ be passed on as messages (`16/42`, ten a second).
 | Right knob up, down, pressed | byte 2 = `04`, `06`, `01` | `13/21`, keys `03`, `04`, `05` |
 
 The bytes were recorded on the car, but for `06`: that it means "down" is assumed, and so are two steps for values
-from `08` on.
+from `08` on. A value that comes again without `00` in between counts as one step. Whether the car ever sends that on a
+fast turn is not known: the recording kept changes only. In it every step had its `00`.
 
 ## What it changes in the vendor's application
 
@@ -79,12 +82,14 @@ python3 tools/test_image.py porsche-pcm30/v3.3 LP2050_PCM3x_App_v3.3.bin own/LP2
 ```
 
 `tools/test_image.py` compares the files and runs our code by itself in QEMU, without the vendor's
-([`test_porsche_pcm30.py`](../../tools/test_porsche_pcm30.py)). That is no test on a unit. Thomas Hack's own tests of build 4
+([`test_porsche_pcm30.py`](../../tools/test_porsche_pcm30.py)). That is no test on a unit. Thomas Hack's own tests of build 5
 run it in another emulator, around the vendor's application. They need that application unpacked in full and are not
 in this repository.
 
-`hook.hex` was made with Apple's clang and the `ld.lld` of the Rust toolchain. Whether `tools/build.sh` with GNU
-binutils gives the same bytes has not been tried.
+`hook.hex` of build 5 was made with Apple clang 21.0.0 (clang-2100.4.1.1) and the `ld.lld` and `rust-objcopy` of Rust 1.97.1,
+as `CROSS`'s `ld` and `objcopy`. 12 bytes are left in the flash page. Another version of clang gives other
+bytes: Debian clang 19.1.7 with GNU binutils makes 1304 of the 1308 there is room for, which nobody has tested. Build 4 was
+made with Debian clang 19.1.7.
 
 ## The bus
 

@@ -1,6 +1,6 @@
 {
   "platform": "Porsche PCM 3.0 with PDK, vendor application v3.3",
-  "state": "build 4 has run in an emulator only, not on a unit; builds 1 and 2 before it ran on one car (997.2 with PDK, 2026-12-30)",
+  "state": "build 5 has run in an emulator only, not on a unit; builds 1 and 2 before it ran on one car (997.2 with PDK, 2026-12-30)",
   "package": {
     "file": "LP2050_PCM3x_App_v3.3.bin",
     "header": "2050_PCM3x_v3.3\u0000",
@@ -14,13 +14,13 @@
   "pages_more": 0,
   "code_at": "0x08015ae4",
   "source": "hook.c",
-  "source_sha256": "b887dc925dc4c89af0148a783d8ae07d41e7b06b8b575adf1fe7930b5bd3c648",
+  "source_sha256": "159e762fe00dcaa87ad56768f20986dd756e05cfd7d08b85527c6673dec03f52",
   "code": "hook.hex",
-  "code_sha256": "e22f300ae51c183966b0bbe699007c28bc409d5d4216c41acba4f1000cb4d809",
+  "code_sha256": "115c5a07f7da04022c805050c7c7f16d247cab136cffcf2b4eac3ef69c523202",
   "version": {
     "at": "0x08014f87",
     "stock": "PCM3.x_20241024",
-    "patched": "PCM3.x_20990104",
+    "patched": "PCM3.x_20990105",
     "untested": "PCM3.x_20990000"
   },
   "calls": [
@@ -42,14 +42,14 @@
       "what": "every 100 ms",
       "at": "0x0800a930",
       "stock": "0x0800feac",
-      "hook": "0x08015bf4",
+      "hook": "0x08015c1c",
       "symbol": "hook_main"
     },
     {
       "what": "serial command",
       "at": "0x080065a2",
       "stock": "0x080061c0",
-      "hook": "0x08015d90",
+      "hook": "0x08015dc0",
       "symbol": "hook_cmd"
     }
   ],
@@ -68,8 +68,8 @@
     "stack_top": "0x20003e88",
     "platform": "porsche-pcm30",
     "minor": 1,
-    "build": 4,
-    "slots": 9,
+    "build": 5,
+    "slots": 32,
     "buses": 1,
     "flags": 1
   }

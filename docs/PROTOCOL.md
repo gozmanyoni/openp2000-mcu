@@ -50,7 +50,7 @@ the list goes out two entries at a time.
 | MCU to Linux | `16/44` fault codes | unit, job, result, then up to 6 parts of 8 bytes |
 
 **`16/41`** comes once after each `13/59` (Linux is ready). Slots is how many
-messages the MCU can pass on (CIC: 32, PCM 3.0: 9). Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. The platform is the maker, `-` and the
+messages the MCU can pass on (32 on both platforms; the PCM 3.0's build 4 had 9). A longer list is dropped as a whole. Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. The platform is the maker, `-` and the
 head unit, in small letters: `bmw-cic`, `porsche-pcm30`. The app picks its decoder by the maker.
 
 **A key** names a message: 4 bytes, bits 0-28 the CAN id, bits 29-30 the bus,
@@ -169,13 +169,16 @@ Which bit is Radio, CD, Tel or Option was not checked in a car.
 - Bit 0, which makes the vendor's code switch the screen, is held back also while the screen shows the PCM.
 - While `16/C3` is on, `16/42` does not show a press that began while the screen showed the PCM: that one was
   for the PCM. Without `16/C3` it shows those too.
-- There is no `16/43`. The app takes the presses from `16/42`; one shorter than 0.1 s can be missed.
+- There is no `16/43`. The app takes the presses from `16/42`. From build 5 on none is lost there, however short it was:
+  the MCU keeps up to 16 changes of byte 0 and tells them in order, one in each `16/42`. The other bytes are always the
+  latest. Build 4 told only the latest state, so a tap between two `16/42` could be missed. The entry for `512` must have
+  mask 0.
 
 ## What differs between platforms
 
 | | `bmw-cic` | `porsche-pcm30` |
 | --- | --- | --- |
-| Messages | 32, both buses, 11 and 29 bit ids | 9, the car's bus only, 11 bit ids only |
+| Messages | 32, both buses, 11 and 29 bit ids | 32, the car's bus only, 11 bit ids only |
 | Buttons | `16/C2`, `16/C3`, `16/43`; hidden from the head unit | `16/C2`, `16/C3`; hidden from the vendor's code only, the PCM hears them |
 | Fault codes | `16/C4`, `16/44` | none, it never sends on the car's bus |
 
