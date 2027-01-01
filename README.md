@@ -60,7 +60,7 @@ to get more out of it.
 | Directory | For | State |
 | --- | --- | --- |
 | `platforms/bmw-cic/v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 08 has not run on a unit; build 07 ran on one car |
-| `platforms/porsche-pcm30/v3.3` | Porsche PCM 3.0 with PDK, vendor package `LP2050_PCM3x_App_v3.3.bin` | build 5 has not run on a unit; builds 1 and 2 ran on one car. See [its page](docs/platforms/porsche-pcm30.md) |
+| `platforms/porsche-pcm30/v3.3` | Porsche PCM 3.0 with PDK, vendor package `LP2050_PCM3x_App_v3.3.bin` | build 6 has not run on a unit; builds 1 and 2 ran on one car. See [its page](docs/platforms/porsche-pcm30.md) |
 
 The message format is in [PROTOCOL.md](docs/PROTOCOL.md) and is the same for every
 platform. If it ever changes, the UI says that the MCU needs an update.

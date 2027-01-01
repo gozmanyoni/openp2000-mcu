@@ -286,6 +286,41 @@ def test_no_press_is_lost(m: Mcu) -> None:
     expect("nothing from the time when nobody asked", SWITCH in m.told(), False)
 
 
+def test_old_presses_are_not_told(m: Mcu) -> None:
+    """What the wheel did before Linux asked for 512 is not told later. The same list again loses nothing."""
+    other, both = ((0x211, 1),), ((0x211, 1), (WHEEL, 1))
+
+    def taps(*buttons: int) -> None:
+        for b in buttons:
+            m.wheel(b)
+            m.wheel(0)
+
+    def ask(slots: tuple) -> None:                  # two entries in a frame, as OpenP2000 sends them
+        for first in range(0, max(1, len(slots)), 2):
+            m.command(GROUP, 0xC1, asked(*slots[first:first + 2], first=first, total=len(slots)))
+    m.listen(*other)
+    for what, before, after in (("not asked for yet", other, both), ("taken off the end and back", other, both), ("an empty list between", (), both),
+                                ("in the second frame", other, (*other, (0x304, 1), (WHEEL, 1))), ("the same once more", other, (*other, (0x304, 1), (WHEEL, 1)))):
+        ask(before)
+        taps(ACCEPT, END, SWITCH)
+        m.tick(10)
+        ask(after)
+        m.wheel(0)
+        expect(what, set(m.told(20)), {0})
+    m.listen(*both)
+    m.busy(True)
+    taps(ACCEPT, ACCEPT)
+    ask(both)
+    m.busy(False)
+    expect("the same list again", m.told(6), [ACCEPT, 0, ACCEPT, 0])
+    m.busy(True)
+    taps(ACCEPT)
+    m.wheel(END)
+    ask(((0x304, 1), (WHEEL, 1)))
+    m.busy(False)
+    expect("another list: the last state is right", m.told(6)[-1:], [END])
+
+
 def test_random_traffic(m: Mcu) -> None:
     """Anything goes in: well-formed frames come out, and nothing but our own state is written."""
     rnd = random.Random(1)
