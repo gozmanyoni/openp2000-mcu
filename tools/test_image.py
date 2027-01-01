@@ -134,6 +134,9 @@ class Board:
         return self.register(PC)
 
 
+SHOW = "camera and picture"
+
+
 class Mcu:
     """The patched calls, with the vendor's functions answered by the test."""
 
@@ -142,7 +145,9 @@ class Mcu:
         t = profile["test"]
         self.at = {k: mcu.number(v) for k, v in t.items() if str(v).startswith("0x")}
         self.calls = {c["what"]: mcu.number(c["at"]) for c in profile["calls"]}
-        self.stock = {mcu.number(c["stock"]): c["what"] for c in profile["calls"]}
+        self.stock: dict[int, list[str]] = {}            # a function can be called from several places
+        for c in profile["calls"]:
+            self.stock.setdefault(mcu.number(c["stock"]), []).append(c["what"])
         self.sent: list[bytes] = []
         self.asked: list[tuple[int, bytes]] = []        # what went out on the car's bus
         self.mailbox = True
@@ -184,9 +189,11 @@ class Mcu:
                 raise Failure(f"{what}: it goes round and round")
             r = b.registers()
             if pc in self.stock:
-                if self.stock[pc] != what or tuple(r[:len(args)]) != args:
+                if what not in self.stock[pc] or tuple(r[:len(args)]) != args:
                     raise Failure(f"{what}: the vendor's function gets something else")
                 handed += 1
+                if what == SHOW:
+                    self.seen = b.read(self.at["view"], 1)[0]
             elif pc == self.at["send"]:
                 head = b.read(r[0], 3)
                 self.sent.append(head + b.read(r[0] + 3, head[2]))
@@ -239,6 +246,19 @@ class Mcu:
 
     def command(self, group: int, cmd: int, payload: bytes, ours: bool = True) -> None:
         self.raw(serial(group, cmd, payload), ours)
+
+    seen = 0                                              # the camera the vendor's code was shown last
+
+    def camera(self, own: int, n: int = 1, gear: int = 0) -> int:
+        """n tenths of a second with the vendor's own view; the camera on the screen then."""
+        for _ in range(n):
+            self.board.write(self.at["view"], bytes([own]))
+            self.board.write(self.at["gear"], bytes([gear]))
+            self.call(SHOW, ())
+            if self.board.read(self.at["view"], 1)[0] != own:
+                raise Failure("the vendor's own view was changed")
+            self.tick()
+        return self.seen
 
     def tick(self, n: int = 1) -> list[bytes]:
         """n tenths of a second of the main loop; what was sent meanwhile."""
@@ -776,6 +796,97 @@ def test_never_asks_by_itself(m: Mcu) -> None:
     expect("nothing on the car's bus", m.asked, [])
 
 
+REAR, FRONT = 1, 2
+
+
+def look(view: int, seconds: int, turn: int = 0) -> bytes:
+    """The payload of 16/C5."""
+    return bytes([FORMAT, view, seconds, turn])
+
+
+def shown(m: Mcu) -> list[tuple[int, int, int]]:
+    """What the 16/45 frames since the last time say: on the screen, without Linux, round."""
+    out = []
+    for f in m.sent:
+        if f[1] == 0x45:
+            expect("the format of 16/45", (f[0], f[2], f[3], len(f)), (GROUP, 5, FORMAT, 8))
+            out.append(tuple(f[4:7]))
+    m.sent.clear()
+    return out
+
+
+def test_a_camera_on_request(m: Mcu) -> None:
+    expect("nothing asked", (m.camera(0, 3), m.camera(REAR, 3), m.camera(0, 3), shown(m)), (0, REAR, 0, []))
+    m.command(GROUP, 0xC5, look(0, 0))
+    m.tick()
+    now = shown(m)[-1][2]
+    expect("one reverse so far", now, 1)
+    m.command(GROUP, 0xC5, look(FRONT, 3, now))
+    expect("front", m.camera(0), FRONT)
+    expect("told", shown(m)[-1], (FRONT, 0, now))
+    expect("for 3 s", (m.camera(0, 28), m.camera(0, 3)), (FRONT, 0))
+    expect("its end", shown(m), [(0, 0, now)])
+    for _ in range(8):
+        m.command(GROUP, 0xC5, look(FRONT, 3, now))
+        expect("prolonged", m.camera(0, 10), FRONT)
+    m.command(GROUP, 0xC5, look(REAR, 3, now))
+    expect("the other one", m.camera(0, 5), REAR)
+    m.command(GROUP, 0xC5, look(0, 0, 99))
+    expect("an end counts in every round", m.camera(0), 0)
+    m.tick()
+    m.sent.clear()
+    for gear in (2, 2, 0, 1):
+        m.camera(0, 2, gear)
+    expect("the gear when it changes", [f[7] for f in m.sent], [2, 0, 1])
+
+
+def test_reverse_starts_with_the_rear_camera(m: Mcu) -> None:
+    m.command(GROUP, 0xC5, look(FRONT, 5))
+    m.camera(0, 5)
+    shown(m)
+    expect("rear at once", m.camera(REAR), REAR)
+    expect("a new round", shown(m), [(REAR, REAR, 1)])
+    m.command(GROUP, 0xC5, look(FRONT, 5, 0))
+    expect("a wish from before is void", m.camera(REAR, 3), REAR)
+    expect("and answered", shown(m), [(REAR, REAR, 1)])
+    m.command(GROUP, 0xC5, look(FRONT, 3, 1))
+    expect("front in reverse", m.camera(REAR, 20), FRONT)
+    expect("when Linux stops", m.camera(REAR, 12), REAR)
+    m.command(GROUP, 0xC5, look(FRONT, 3, 1))
+    expect("front stays when reverse ends", (m.camera(REAR, 3), m.camera(0, 5)), (FRONT, FRONT))
+    expect("and reverse once more", m.camera(REAR), REAR)
+
+
+def test_a_press_leaves_the_camera(m: Mcu) -> None:
+    presses = [what for what in m.calls if what.startswith("a press leaves")]
+    expect("places it is called from", len(presses), 4)
+    for n, what in enumerate(presses):
+        m.command(GROUP, 0xC5, look(FRONT, 5, n))
+        expect("front", m.camera(0, 2), FRONT)
+        m.call(what, ())
+        m.command(GROUP, 0xC5, look(FRONT, 5, n))
+        expect("gone, and not back by a late wish", m.camera(0, 3), 0)
+        expect("the next round", shown(m)[-1], (0, 0, n + 1))
+
+
+def test_bad_wishes_for_a_camera(m: Mcu) -> None:
+    for payload in (b"", b"\2", b"\2\2", b"\2\2\3", look(FRONT, 3) + b"\0", b"\1\2\3\0", b"\3\2\3\0", look(3, 3), look(255, 3),
+                    look(0, 3), look(FRONT, 6), look(FRONT, 255)):
+        m.command(GROUP, 0xC5, payload)
+        expect(f"nothing for {payload.hex()}", (m.camera(0, 2), shown(m)), (0, []))
+    m.raw(serial(GROUP, 0xC5, look(FRONT, 3))[:-2] + b"\0\xaf", ours=False)
+    expect("damaged", (m.camera(0, 2), shown(m)), (0, []))
+    m.command(GROUP, 0xC5, look(FRONT, 5))
+    m.camera(0, 2)
+    m.command(GROUP, 0xC5, look(3, 3))
+    expect("a bad one leaves the good one", m.camera(0, 2), FRONT)
+    m.command(0x13, 0x59, b"\2\0", ours=False)
+    m.camera(0, 60)
+    shown(m)
+    m.camera(REAR, 3)
+    expect("a new start of Linux is told nothing until it asks", shown(m), [])
+
+
 def test_random_traffic(m: Mcu) -> None:
     """Anything goes in: well-formed frames come out and the vendor's RAM is left alone."""
     rnd = random.Random(1)
@@ -787,10 +898,10 @@ def test_random_traffic(m: Mcu) -> None:
         if kind < 5:
             m.can(rnd.choice(ids), rnd.randbytes(rnd.randrange(9)), rnd.random() < .3, rnd.random() < .1, rnd.random() < .1)
         elif kind == 5:
-            frame = bytearray(serial(GROUP, rnd.choice((0xC0, 0xC1, 0xC5)), bytes([rnd.choice((FORMAT, FORMAT, 1))]) + rnd.randbytes(rnd.randrange(56))))
+            frame = bytearray(serial(GROUP, rnd.choice((0xC0, 0xC1, 0xC6)), bytes([rnd.choice((FORMAT, FORMAT, 1))]) + rnd.randbytes(rnd.randrange(56))))
             if rnd.random() < .5:
                 frame[-2] ^= 1 + rnd.randrange(255)
-            m.raw(bytes(frame), frame == serial(frame[2], frame[3], bytes(frame[5:-2])) and frame[3] != 0xC5)
+            m.raw(bytes(frame), frame == serial(frame[2], frame[3], bytes(frame[5:-2])) and frame[3] != 0xC6)
         elif kind == 6:
             total = rnd.randrange(m.profile["test"]["slots"] + 1)
             first = rnd.randrange(total + 1)
