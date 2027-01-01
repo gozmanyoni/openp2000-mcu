@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 Thomas Hack
  *
- * Car data for the P2000 in a Porsche PCM 3.0 with PDK: an extension for the vendor's MCU application v3.3 (build 5).
+ * Car data for the P2000 in a Porsche PCM 3.0 with PDK: an extension for the vendor's MCU application v3.3 (build 6).
  * It passes on the messages of the car's bus that Linux asks for, as they are, over the serial link there already is.
  * LISTEN ONLY: it never sends on the car's bus and never touches the CAN controller's mode; the only CAN registers
  * written are those of the receive filter, by the vendor's own routine, in a place the vendor leaves free: while Linux asks,
@@ -47,7 +47,7 @@ void stock_filter(filter_t*);                          /* @0800ae06 */
 #define BANKS_ON (*(volatile uint32_t*)0x4000661c)     /* only read here */
 #define LOCK    __asm__ volatile("cpsid i":::"memory")
 #define UNLOCK  __asm__ volatile("cpsie i":::"memory")
-enum { FORMAT=2, MINOR=1, BUILD=5, SLOTS=32, RULES=8, HOLD=0x80, LONGEST=10, BANK=5, WHEEL_ID=0x512, QUEUE=16,
+enum { FORMAT=2, MINOR=1, BUILD=6, SLOTS=32, RULES=8, HOLD=0x80, LONGEST=10, BANK=5, WHEEL_ID=0x512, QUEUE=16,
   SWITCH=1, WHEEL_BACK=4,                              /* in 0x512's first byte: v3.3 switches the screen; Back */
   PAYLOAD=57,                                          /* the vendor's send buffer has 64 bytes, 7 are the frame's own */
   AGAIN=50 };                                          /* what does not come any more is told again this often, in 0.1 s */
@@ -57,9 +57,10 @@ typedef struct { uint32_t key; uint8_t every, mask, value, len, seen, fresh, d[8
 /* hide: for how long, in 0.1 s, buttons are kept from v3.3. hold: which; next: those of a list that is not whole yet.
  * was: 0x512's first byte as the car had it last. Of it, held: the presses v3.3 does not see; theirs: those that began while
  * the screen showed the PCM. Both go by the start of a press, so that one is never cut in two.
- * change: what the first byte became, for Linux, from out to in; last: the newest of it. */
+ * change: what the first byte became, for Linux, from out to in; last: the newest of it.
+ * slot: one more than a list can have, for the mark behind its end (list()). */
 typedef struct { uint16_t left; uint8_t n, hello, turn, hide, hold, next, was, held, theirs, knob, last, in, out, change[QUEUE];
-  uint8_t m[3+PAYLOAD]; slot_t slot[SLOTS]; } state_t;
+  uint8_t m[3+PAYLOAD]; slot_t slot[SLOTS+1]; } state_t;
 #define S (*(state_t*)0x20004000)                      /* above the vendor's stack, whose top is 0x20003e88 */
 _Static_assert(sizeof(state_t)<=0x800,"the tests fill only so much of it with rubbish");
 _Static_assert(sizeof(frame_t)==20&&sizeof(filter_t)==14,"the vendor's layout");
@@ -129,8 +130,11 @@ __attribute__((used,section(".h.main"))) void hook_main(void){
   if(p==m+4) return;
   m[0]=0x16; m[1]=0x42; m[2]=p-m-3; m[3]=FORMAT; stock_send(m); }
 
-static void list(uint8_t *b,unsigned n){               /* b: the payload, n: its length; what is not right drops the message */
-  if(n<3 || (n-3)%7) return;
+/* b: the payload, n: its length, which hook_cmd() has checked; what is not right drops the message.
+ * A new entry may be 0x512, and what the wheel did before Linux asked for it is not to be told: then the queue is emptied.
+ * The same list again, as Linux sends it every few seconds, leaves the queue alone. What is behind the end is no entry any
+ * more: with the first of it marked, a longer list later has a new one. */
+static void list(uint8_t *b,unsigned n){
   unsigned all=b[1], first=b[2]; uint8_t *e=b+n;
   if(all>SLOTS || first+(n-3)/7>all) return;
   for(uint8_t *q=b+3;q<e;q+=7) if(__builtin_bswap32(*(uint32_t*)q)>0x7ff) return;
@@ -138,13 +142,12 @@ static void list(uint8_t *b,unsigned n){               /* b: the payload, n: its
   uint8_t *q=b+3;
   for(slot_t *s=S.slot+first;q<e;s++){ uint8_t *to=(uint8_t*)s; int other=0; s->every=q[4];   /* another interval is not another message */
     for(int i=0;i<7;i++){ other|=to[i]^*q; to[i]=*q++; }
-    if(other){ s->seen=s->fresh=0; s->since=255; } }
-  S.n=all; UNLOCK; }
+    if(other){ s->seen=s->fresh=0; s->since=255; S.out=S.in; } }
+  S.n=all; S.slot[all].key=0; UNLOCK; }
 
 /* Buttons to keep from v3.3: only in 0x512's first byte, and not Back, which ends a camera view. As in list(), one that is
  * not right drops the message; and the old ones count until the last part of a list is here. */
 static void rules(uint8_t *b,unsigned n){
-  if(n<3 || (n-3)%7) return;
   unsigned all=b[1], first=b[2], end=first+(n-3)/7, bits=first?S.next:0;
   if(all>RULES || end>all) return;
   for(uint8_t *q=b+3;q<b+n;q+=7){
@@ -157,8 +160,9 @@ __attribute__((used,section(".h.cmd"))) void hook_cmd(uint8_t *b,int n){
     unsigned cmd=b[3]-0xc0;
     if(b[2]==0x16 && cmd<=3){                          /* ours, understood or not */
       if(b[4]<2||b[5]!=FORMAT) return;
-      if(cmd==1) list(b+5,b[4]);
-      else if(cmd==2) rules(b+5,b[4]);
+      if(cmd==1||cmd==2){
+        if(b[4]<3||(b[4]-3)%7) return;                 /* only whole entries */
+        if(cmd==1) list(b+5,b[4]); else rules(b+5,b[4]); }
       else if(b[4]==2){
         if(!cmd) S.left=b[6]*10;
         else if(b[6]<=LONGEST) S.hide=b[6]*10; }

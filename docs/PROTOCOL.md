@@ -172,7 +172,8 @@ Which bit is Radio, CD, Tel or Option was not checked in a car.
 - There is no `16/43`. The app takes the presses from `16/42`. From build 5 on none is lost there, however short it was:
   the MCU keeps up to 16 changes of byte 0 and tells them in order, one in each `16/42`. The other bytes are always the
   latest. Build 4 told only the latest state, so a tap between two `16/42` could be missed. The entry for `512` must have
-  mask 0.
+  mask 0. From build 6 on a new or changed entry in `16/C1` drops the changes not told yet, so that no press from before
+  `512` was asked for is told; the latest state still is.
 
 ## What differs between platforms
 

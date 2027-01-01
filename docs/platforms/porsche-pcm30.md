@@ -3,7 +3,7 @@
 `platforms/porsche-pcm30/v3.3`, for the vendor's `LP2050_PCM3x_App_v3.3.bin` (`PCM3.x_20241024`; a unit shows
 `PCM3.0PDK241024B`). By Thomas Hack.
 
-**State:** build 5 has not run on a unit, build 4 was never flashed. Builds 1 and 2 ran on one car, a 997.2 with
+**State:** build 6 has not run on a unit, builds 3 to 5 were never flashed. Builds 1 and 2 ran on one car, a 997.2 with
 PDK, on 2026-12-30: the unit's boot loader took a changed and longer file from the microSD card. Going back to
 the vendor's firmware has not been tried. Read [NOTICES.md](../../NOTICES.md) and the risks in
 [CHANGELOG.md](../../CHANGELOG.md).
@@ -42,6 +42,7 @@ For those:
 
 A programmable button without an action in OpenP2000 works as with the vendor's application, and so do all of them within 10 s
 after OpenP2000 stops. No press is lost, however short it is: every change is told to OpenP2000 in order.
+Only when OpenP2000 changes its list of messages, those not told yet are dropped; the last state is always told.
 
 **The PCM always hears the button as well** and does what is set there. On the CIC the MCU sits between the car and the
 radio and can hide a press; here it only listens. So choose a function in the PCM that does no harm.
@@ -82,14 +83,13 @@ python3 tools/test_image.py porsche-pcm30/v3.3 LP2050_PCM3x_App_v3.3.bin own/LP2
 ```
 
 `tools/test_image.py` compares the files and runs our code by itself in QEMU, without the vendor's
-([`test_porsche_pcm30.py`](../../tools/test_porsche_pcm30.py)). That is no test on a unit. Thomas Hack's own tests of build 5
+([`test_porsche_pcm30.py`](../../tools/test_porsche_pcm30.py)). That is no test on a unit. Thomas Hack's own tests of build 6
 run it in another emulator, around the vendor's application. They need that application unpacked in full and are not
 in this repository.
 
-`hook.hex` of build 5 was made with Apple clang 21.0.0 (clang-2100.4.1.1) and the `ld.lld` and `rust-objcopy` of Rust 1.97.1,
-as `CROSS`'s `ld` and `objcopy`. 12 bytes are left in the flash page. Another version of clang gives other
-bytes: Debian clang 19.1.7 with GNU binutils makes 1304 of the 1308 there is room for, which nobody has tested. Build 4 was
-made with Debian clang 19.1.7.
+`hook.hex` of build 6 was made with Apple clang 21.0.0 (clang-2100.4.1.1) and the `ld.lld` and `rust-objcopy` of Rust 1.97.1,
+as `CROSS`'s `ld` and `objcopy`. 4 bytes are left in the flash page. Another version of clang gives other
+bytes, which may not fit and which nobody has tested. Build 4 was made with Debian clang 19.1.7.
 
 ## The bus
 
