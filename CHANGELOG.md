@@ -15,6 +15,16 @@ vendor's file ([README.md](README.md)).
 - The MCU also handles power, knob, buttons, camera and sound. A fault in our code can disturb them.
 - Values and warnings can be wrong, late or missing. The car's own instruments always count.
 
+## Porsche PCM 3.0, build 6 (2027-01-01)
+
+Shows as `PCM3.0PDK990106B`, made with `--untested` as `PCM3.0PDK990000B`. For the PCM 3.0 with PDK and the
+vendor's v3.3 only. More on [its page](docs/platforms/porsche-pcm30.md). Replaces build 5, which was never flashed.
+
+- Presses from before OpenP2000 asked for the wheel's buttons are no longer told as new ones. Found by Yoni Gozman.
+- When OpenP2000 asks for other messages than before, a short tap of that moment can be lost.
+
+All else, the access to the car and the risks are as in build 5.
+
 ## Porsche PCM 3.0, build 5 (2026-12-31)
 
 Shows as `PCM3.0PDK990105B`, made with `--untested` as `PCM3.0PDK990000B`. For the PCM 3.0 with PDK and the
