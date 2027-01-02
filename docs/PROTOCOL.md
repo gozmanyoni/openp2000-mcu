@@ -166,7 +166,7 @@ Which bit is Radio, CD, Tel or Option was not checked in a car.
 
 ## Showing a camera (from minor number 4, flag bit 2)
 
-**In build 08. It has run on no unit, in a simulator only.** The MCU decides by gear, wire and button which camera
+**In build 08.** It has run on one car (2027-01-02). The MCU decides by gear, wire and button which camera
 shows. Linux can ask for the other one, for a short time.
 
 **`16/C5`**: three bytes after the format.

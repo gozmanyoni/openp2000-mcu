@@ -318,8 +318,8 @@ tool that adds it to the vendor's package and the test are in
 [`PROTOCOL.md`](PROTOCOL.md). Nothing is added to or changed on the
 car's bus.
 
-Build 08 (`bmwCIC_OP3808`) can also show the front or the rear camera when Linux asks (`16/C5`, `16/45`). Simulator
-only, on no unit. In all 44 recorded scenarios it does what build 07 does. The one difference is which message of a burst is
+Build 08 (`bmwCIC_OP3808`) can also show the front or the rear camera when Linux asks (`16/C5`, `16/45`). It
+ran on one car (2027-01-02, owner's report: the cameras switch). In the simulator, in all 44 recorded scenarios it does what build 07 does. The one difference is which message of a burst is
 lost when the bus takes none; as many are lost.
 
 Build 07 (`bmwCIC_OP3807`) can also hold back the controller's buttons (rules for `267`). It is one flash page

@@ -72,7 +72,9 @@ camera; the rest works as with build 07.
 - Five more places of the vendor's code lead to ours. The code is 256 bytes longer, in the same page of the
   flash as build 07's.
 
-**Tried on:** **no unit.** A simulator only. No real camera was switched.
+**Tried on:** one car, an E90 M3 with CIC, on one day (2027-01-02). By the owner's report the cameras switch and the
+buttons work; no log was read. **The picture of a front camera is not confirmed:** as far as known that car has none. The
+package that ran differs from the one you make in the version text only.
 
 ## Build 07 (2026-12-30)
 
@@ -94,7 +96,7 @@ the controller's buttons; the rest works as with build 06.
 - A button beside the knob may not lead to the original radio although it should. Menu still does.
 
 **Tried on:** one car, an E90 M3 with CIC, on one day. It was flashed from an SD card and ran, and a button of the steering wheel
-worked in OpenP2000. **A button beside the knob has not been tried on a car,** a simulator only. The package
+worked in OpenP2000. Two buttons beside the knob, NAV and TEL, worked on 2027-01-01, by the owner's report. The package
 that ran differs from the one you make in the version text only.
 
 ## Build 06 (2026-12-29)
