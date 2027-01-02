@@ -52,6 +52,30 @@ As in build 4:
 **Tried on:** **no unit.** Of its forerunners, builds 1 (messages) and 2 (the programmable button, fixed to "next
 track") ran on one car, a 997.2 with PDK, on 2026-12-30. Builds 3 and 4 were never flashed.
 
+## Build 08 (2027-01-01)
+
+Shows as `bmwCIC_OP3808`, made with `--untested` as `bmwCIC_OPTEST`. Needs a version of OpenP2000 after 0.15.0 for the
+camera; the rest works as with build 07.
+
+- Can show the front or the rear camera when OpenP2000 asks for it, for cars with both. OpenP2000 repeats the
+  wish every second. If it stops, the MCU goes back by itself within 3 seconds.
+- Reverse always starts with the rear camera, whatever was asked before.
+- Everything of build 07.
+
+**Access to the car:** as build 07. Switching the camera sends nothing on the car's bus.
+
+**Risks of its own:**
+
+- **Our code now stands before the part that switches the cameras' power and the picture.** A fault there can leave the
+  reverse camera black, or the wrong picture on the screen. Look behind you, not only at the screen.
+- The front camera can be on the screen while you reverse, if you chose it. The screen then does not show what is behind.
+- Five more places of the vendor's code lead to ours. The code is 256 bytes longer, in the same page of the
+  flash as build 07's.
+
+**Tried on:** one car, an E90 M3 with CIC, on one day (2027-01-02). By the owner's report the cameras switch and the
+buttons work; no log was read. **The picture of a front camera is not confirmed:** as far as known that car has none. The
+package that ran differs from the one you make in the version text only.
+
 ## Build 07 (2026-12-30)
 
 Shows as `bmwCIC_OP3807`. Needs a version of OpenP2000 after 0.13.1 for
@@ -72,7 +96,7 @@ the controller's buttons; the rest works as with build 06.
 - A button beside the knob may not lead to the original radio although it should. Menu still does.
 
 **Tried on:** one car, an E90 M3 with CIC, on one day. It was flashed from an SD card and ran, and a button of the steering wheel
-worked in OpenP2000. **A button beside the knob has not been tried on a car,** a simulator only. The package
+worked in OpenP2000. Two buttons beside the knob, NAV and TEL, worked on 2027-01-01, by the owner's report. The package
 that ran differs from the one you make in the version text only.
 
 ## Build 06 (2026-12-29)

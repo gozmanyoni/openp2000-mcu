@@ -49,15 +49,17 @@ to get more out of it.
   The patched package does contain the vendor's code: keep it to yourself.
 - **It is a project of its own.** [OpenP2000](https://github.com/ygoz88/OpenP2000) works without it and contains
   nothing of it. With it, OpenP2000 can show gauges and warnings.
-- **It is an experiment.** The version here, build 07, has run on **one car** (an
-  E90 M3 with CIC, 2026-12-30), and builds 04 to 06 before it: the gauges show live values,
+- **It can switch the camera, if asked.** From build 08 on OpenP2000 can ask for the front or the rear camera. Reverse
+  always starts with the rear one.
+- **It is an experiment.** The version here, build 08, has run on **one car** (an E90 M3 with CIC, 2027-01-02), and builds
+  04 to 07 before it: the cameras switch, the gauges show live values,
   a button chosen in OpenP2000 no longer reaches the CIC, and fault codes were read and cleared.
-  The buttons beside the iDrive knob, new in build 07, have not been tried on a car.
+  Two buttons beside the iDrive knob (NAV and TEL) work too. The picture of a front camera is not confirmed.
   Going back to the vendor's own MCU firmware afterwards has not been tried.
 
 | Directory | For | State |
 | --- | --- | --- |
-| `platforms/bmw-cic/v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | build 07 ran on one car |
+| `platforms/bmw-cic/v3.8` | BMW CIC, vendor package `LP2021_bmwCIC_App_v3.8.bin` | builds 04 to 08 ran on one car |
 | `platforms/porsche-pcm30/v3.3` | Porsche PCM 3.0 with PDK, vendor package `LP2050_PCM3x_App_v3.3.bin` | build 6 has not run on a unit; builds 1 and 2 ran on one car. See [its page](docs/platforms/porsche-pcm30.md) |
 
 The message format is in [PROTOCOL.md](docs/PROTOCOL.md) and is the same for every
@@ -138,12 +140,12 @@ parked and a steady supply. On the unit it was tried on, the MCU read the file
 from an SD card in the unit's own slot, with nothing else on the card. Do not cut
 the power meanwhile.
 
-The package of build 07 is one flash page longer than the vendor's. The boot loader
-of the one unit it was tried on took it; other units are not known.
+The package of builds 07 and 08 is one flash page longer than the vendor's. The boot loader
+of the one car they were tried in took both; other units are not known.
 
 ## 4. In the car
 
-1. Settings > About: the MCU version starts with `bmwCIC_OP3807`.
+1. Settings > About: the MCU version starts with `bmwCIC_OP3808`, or is `bmwCIC_OPTEST` if it was made with `--untested`.
 2. Knob, buttons, reverse camera, sound and calls work as before. If not, stop
    here.
 3. Settings > Car > Telemetry is there now; it is not with the original MCU

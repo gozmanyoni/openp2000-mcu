@@ -1,26 +1,26 @@
 {
   "platform": "BMW CIC, vendor application v3.8",
-  "state": "builds 04 to 07 have run on one car (E90 M3 with CIC, 2026-12-28 to 2026-12-30); going back to the vendor's firmware has not been tried",
+  "state": "builds 04 to 08 have run on one car (E90 M3 with CIC, 2026-12-28 to 2027-01-02); going back to the vendor's firmware has not been tried",
   "package": {
     "file": "LP2021_bmwCIC_App_v3.8.bin",
     "header": "2021_bmwCIC_v3.8",
     "size": 84340,
     "sha256": "b3933a63c1c7a22c9f79e47c7583f2cb4b3d543c7f14e80c154aa059c1099bcc"
   },
-  "patched_sha256": "218b18a64ae8d720c24af21fa1ab6179371bb93c0d2649ff275202a9433a8437",
+  "patched_sha256": "3b5ece46fd81a7a7ff58ad234f258abb3b3cb0b13cf441098853444e6030f816",
   "base": "0x08004000",
   "flash_page": 2048,
   "flash_end": "0x08020000",
   "pages_more": 1,
   "code_at": "0x08018970",
   "source": "hook.c",
-  "source_sha256": "c243fe5bf83ae4f4d682faabb90077040081bab07a52bf83a0065acc5d07b9f9",
+  "source_sha256": "5fb14591b2fbcb530ef0ffc7592445759b4ca70ac0837643f6d1e6c904963e37",
   "code": "hook.hex",
-  "code_sha256": "df142eb76e37d359787da986930a6056580385bcce453f1cf0b4ea9d67477eef",
+  "code_sha256": "c8541bef0577aa558a60670bac02e6d29b7012c222c7634c3f28e90ca5f4848d",
   "version": {
     "at": "0x08017e53",
     "stock": "bmwCIC_250707",
-    "patched": "bmwCIC_OP3807",
+    "patched": "bmwCIC_OP3808",
     "untested": "bmwCIC_OPTEST"
   },
   "calls": [
@@ -49,15 +49,50 @@
       "what": "main loop",
       "at": "0x080072ec",
       "stock": "0x08005fa4",
-      "hook": "0x080189b8",
+      "hook": "0x08018a24",
       "symbol": "hook_main"
     },
     {
       "what": "serial command",
       "at": "0x0800656e",
       "stock": "0x0800618c",
-      "hook": "0x08018be4",
+      "hook": "0x08018c80",
       "symbol": "hook_cmd"
+    },
+    {
+      "what": "camera and picture",
+      "at": "0x0800fb78",
+      "stock": "0x0800f72e",
+      "hook": "0x080189b8",
+      "symbol": "hook_show"
+    },
+    {
+      "what": "a press leaves the camera (1)",
+      "at": "0x080066bc",
+      "stock": "0x0800f8b2",
+      "hook": "0x08018a10",
+      "symbol": "hook_leave"
+    },
+    {
+      "what": "a press leaves the camera (2)",
+      "at": "0x0800679e",
+      "stock": "0x0800f8b2",
+      "hook": "0x08018a10",
+      "symbol": "hook_leave"
+    },
+    {
+      "what": "a press leaves the camera (3)",
+      "at": "0x0800687a",
+      "stock": "0x0800f8b2",
+      "hook": "0x08018a10",
+      "symbol": "hook_leave"
+    },
+    {
+      "what": "a press leaves the camera (4)",
+      "at": "0x080069a6",
+      "stock": "0x0800f8b2",
+      "hook": "0x08018a10",
+      "symbol": "hook_leave"
     }
   ],
   "test": {
@@ -69,14 +104,16 @@
     "state": "0x20004000",
     "stack_top": "0x20003ff8",
     "platform": "bmw-cic",
-    "minor": 3,
-    "build": 7,
+    "minor": 4,
+    "build": 8,
     "slots": 32,
     "buses": 2,
-    "flags": 3,
+    "flags": 7,
     "rules": 8,
     "picture": "0x4001100c",
     "picture_bit": 7,
-    "can": "0x0800aaac"
+    "can": "0x0800aaac",
+    "view": "0x2000259b",
+    "gear": "0x2000259a"
   }
 }

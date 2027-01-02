@@ -7,7 +7,7 @@ value or a wrong scale needs an app update and no MCU flash.
 
 The format is the same for every platform. This is an experiment; the
 format has run in one car (2026-12-28), and so has holding back buttons (minor
-number 1, 2026-12-29), see [README.md](../README.md). What minor number 3 adds has run in a
+number 1, 2026-12-29), see [README.md](../README.md). What minor numbers 3 and 4 add has run in a
 simulator only.
 
 ## Rules of every version so far
@@ -21,6 +21,8 @@ simulator only.
   and [CHANGELOG.md](../CHANGELOG.md).
 - What the CIC gets is changed in one case only: a button that Linux asked to hold
   back, while our picture is on the screen, for 10 s at most after Linux last said so.
+- The camera's picture is changed in one case only: Linux asked for the front or the rear camera, for
+  5 s at most after it last said so. Nothing of this goes on the car's bus.
 - Positions and the chassis number are never written to a log.
 
 ## Frames
@@ -48,9 +50,11 @@ the list goes out two entries at a time.
 | MCU to Linux | `16/43` presses | number of rules, which are down (one bit each, bit 0 the first), then a counter for each |
 | Linux to MCU | `16/C4` fault codes | unit, job |
 | MCU to Linux | `16/44` fault codes | unit, job, result, then up to 6 parts of 8 bytes |
+| Linux to MCU | `16/C5` show a camera | camera, seconds, round |
+| MCU to Linux | `16/45` camera | shown, the MCU's own, round, gear |
 
 **`16/41`** comes once after each `13/59` (Linux is ready). Slots is how many
-messages the MCU can pass on (32 on both platforms; the PCM 3.0's build 4 had 9). A longer list is dropped as a whole. Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. The platform is the maker, `-` and the
+messages the MCU can pass on (32 on both platforms; the PCM 3.0's build 4 had 9). A longer list is dropped as a whole. Flag bit 0: it takes rules for buttons. Bit 1: it can ask for fault codes. Bit 2: it can show a camera. The platform is the maker, `-` and the
 head unit, in small letters: `bmw-cic`, `porsche-pcm30`. The app picks its decoder by the maker.
 
 **A key** names a message: 4 bytes, bits 0-28 the CAN id, bits 29-30 the bus,
@@ -160,6 +164,50 @@ byte 4 is `C0` for a button, byte 5 says which.
 
 Which bit is Radio, CD, Tel or Option was not checked in a car.
 
+## Showing a camera (from minor number 4, flag bit 2)
+
+**In build 08.** It has run on one car (2027-01-02). The MCU decides by gear, wire and button which camera
+shows. Linux can ask for the other one, for a short time.
+
+**`16/C5`**: three bytes after the format.
+
+| Bytes | |
+| --- | --- |
+| 1 | 1 rear, 2 front |
+| 1 | for how many seconds, 1 to 5. 0 stops it, whatever the other bytes say |
+| 1 | the round the wish is for, as the last `16/45` said it |
+
+The app should send 3 s every second. If it stops, the MCU goes back by itself to what it would show
+without the wish. A frame with another length, format or camera, or with more than 5 s, is dropped without an answer.
+
+**`16/45`**: four bytes after the format.
+
+| Bytes | |
+| --- | --- |
+| 1 | the camera that shows: 0 none, 1 rear, 2 front |
+| 1 | the one the MCU would show without the wish. 1 means reverse, as the settings of the camera have it |
+| 1 | round |
+| 1 | gear: 1 reverse, 2 drive, 0 any other, or not known |
+
+It comes as the answer to each `16/C5`, and whenever one of the four changes, but only after the first `16/C5`
+since `13/59`. Seconds 0 is also the way to ask for it.
+
+- **Reverse always starts with the rear camera.** Each time reverse is engaged the round goes up by one. Wishes for an
+  earlier round are answered and not followed. So a wish that was on its way cannot hide the rear camera.
+- A press of the controller that makes the vendor's code leave the camera (Menu, Back) ends the wish too, and the round goes up.
+- The vendor's code does the switching, with its own order of supply, camera and picture. It tells the
+  picture with `16/16` as before.
+- While a wish keeps the front camera on after reverse, the vendor's `13/13` is late: it says "reverse" until
+  the camera closes. Go by the second byte of `16/45`.
+- Speed, Park and how long the front camera may stay are the app's matter. The MCU only ends a wish that is not repeated.
+
+Example: the front camera for 3 s in round 1, and its answer in reverse:
+
+```text
+FA 00 16 C5 04 02 02 03 01  xor AF
+FA .. 16 45 05 02 02 01 01 01  xor AF
+```
+
 ## The steering wheel of the Porsche (`porsche-pcm30`)
 
 `16/C2` and `16/C3` as [above](#buttons-from-minor-number-1-flag-bit-0), but:
@@ -182,6 +230,7 @@ Which bit is Radio, CD, Tel or Option was not checked in a car.
 | Messages | 32, both buses, 11 and 29 bit ids | 32, the car's bus only, 11 bit ids only |
 | Buttons | `16/C2`, `16/C3`, `16/43`; hidden from the head unit | `16/C2`, `16/C3`; hidden from the vendor's code only, the PCM hears them |
 | Fault codes | `16/C4`, `16/44` | none, it never sends on the car's bus |
+| Camera | `16/C5`, `16/45` | none |
 
 [PLATFORMS.md](PLATFORMS.md) says why. The app goes by `16/41`, not by the name of the car.
 
@@ -207,9 +256,10 @@ In [OpenP2000](https://github.com/ygoz88/OpenP2000), `kernel-boot/k612/tools/p20
 know their meaning either:
 
 ```text
-{"signal":"mcu","format":2,"minor":1,"build":5,"slots":32,"platform":"bmw-cic"}
+{"signal":"mcu","format":2,"minor":4,"build":8,"slots":32,"flags":7,"platform":"bmw-cic"}
 {"signal":"can","bus":0,"id":797,"age":0,"d":[0,254]}
 {"signal":"faults","unit":18,"job":1,"result":0,"parts":[[4,2,88,0,0,0,0,0]]}
+{"signal":"camera","shown":2,"own":1,"round":1,"gear":1}
 ```
 
 In the UI (patch `openp2000-0549`), `cardata.rs` has the interface of a decoder
